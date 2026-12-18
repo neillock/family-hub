@@ -195,6 +195,7 @@ export function createApp({ dbPath, dataDir } = {}) {
     windowMs: 15 * 60 * 1000,
     limit: 10,
     skipSuccessfulRequests: true,
+    requestWasSuccessful: (_req, res) => res.statusCode !== 401,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Too many invalid companion token attempts' }
