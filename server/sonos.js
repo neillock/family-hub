@@ -1677,6 +1677,37 @@ export class SonosService {
     const currentMediaUri = extractXmlTag(mediaXml, 'CurrentURI');
     const usingQueue = currentMediaUri.startsWith('x-rincon-queue:');
 
+    if (!usingQueue && currentMediaUri) {
+      const lowerUri = currentMediaUri.toLowerCase();
+      let sourceMode = 'external';
+      let message = 'Up Next is managed by the active external source.';
+      if (lowerUri.startsWith('x-sonos-vli:') && lowerUri.includes('spotify')) {
+        sourceMode = 'spotify-connect';
+        message =
+          'Playing via Spotify Connect (started from your phone). Your phone’s Spotify playlist is what plays next — Sonos does not share Spotify Connect’s cloud queue locally, so check Up Next in the Spotify app (or pick any album from the Jukebox shelf).';
+      } else if (
+        lowerUri.startsWith('x-sonosapi-stream:') ||
+        lowerUri.startsWith('x-sonosapi-radio:') ||
+        lowerUri.startsWith('x-rincon-mp3radio:')
+      ) {
+        sourceMode = 'radio';
+        message = 'Live radio stream — no track queue available.';
+      } else if (lowerUri.startsWith('x-sonos-htastream:')) {
+        sourceMode = 'tv';
+        message = 'TV audio input is active on this speaker.';
+      }
+      return {
+        roomId: room.id,
+        roomName: room.name,
+        usingQueue: false,
+        sourceMode,
+        message,
+        currentTrackNumber: null,
+        total: 0,
+        items: [],
+      };
+    }
+
     const posXml = posRes.status === 'fulfilled' ? posRes.value : '';
     const parsedCurrent = Number.parseInt(extractXmlTag(posXml, 'Track'), 10);
     const currentTrackNumber =

@@ -1160,7 +1160,9 @@ export function CdPlayerDeck({
             <div className="cd-deck-shelf-scroll" role="list" aria-label="CD covers on shelf">
               {shelfCds.map((item) => {
                 const itemArt = isSafeLocalArtUrl(item.artProxyUrl) ? item.artProxyUrl : null;
-                const isSelected = jukeboxSession?.item?.id === item.id;
+                const isSelected =
+                  (isCdTransitioning || room?.usingQueue !== false) &&
+                  jukeboxSession?.item?.id === item.id;
                 const isSwitching = switchingCdId === item.id;
                 return (
                   <button
@@ -1268,7 +1270,8 @@ export function CdPlayerDeck({
               <div className="cd-nextup-empty">Loading queue…</div>
             ) : activeQueueItems.length === 0 ? (
               <div className="cd-nextup-empty">
-                No queued tracks right now (live radio or empty queue). Pick an album or playlist from the shelf to see Up Next.
+                {activeQueueData?.message ||
+                  'No queued tracks right now (live radio or empty queue). Pick an album or playlist from the shelf to see Up Next.'}
               </div>
             ) : (
               <div className="cd-nextup-list">
