@@ -484,6 +484,14 @@ export function CdPlayerDeck({
       loadRoomQueue(room.id, { silent: false });
     } else if (room.usingQueue) {
       loadRoomQueue(room.id, { silent: true });
+    } else {
+      // Clear stale cached Sonos queue immediately when Spotify Connect / external source takes over
+      setQueueByRoom((prev) => {
+        if (!prev[room.id]) return prev;
+        const next = { ...prev };
+        delete next[room.id];
+        return next;
+      });
     }
   }, [nextUpOpen, room?.id, room?.track?.title, room?.usingQueue, loadRoomQueue]);
 
@@ -580,18 +588,18 @@ export function CdPlayerDeck({
   }
 
   const activeQueueData = room?.id ? queueByRoom[room.id] : null;
-  const activeQueueItems = activeQueueData?.items || [];
+  const activeQueueItems = room?.usingQueue === false ? [] : activeQueueData?.items || [];
   const nextUpTrack = useMemo(() => {
-    if (activeQueueItems.length === 0) return null;
+    if (!room?.usingQueue || isCdTransitioning || activeQueueItems.length === 0) return null;
     const curIdx = activeQueueItems.findIndex((it) => it.isCurrent);
     if (curIdx >= 0 && curIdx + 1 < activeQueueItems.length) {
       return activeQueueItems[curIdx + 1];
     }
-    if (curIdx === -1 && activeQueueItems.length > 0 && room?.usingQueue) {
+    if (curIdx === -1 && activeQueueItems.length > 0) {
       return activeQueueItems[0];
     }
     return null;
-  }, [activeQueueItems, room?.usingQueue]);
+  }, [activeQueueItems, room?.usingQueue, isCdTransitioning]);
 
   const isMarshallRework = activeSkin === 'marshall-vinyl';
   const isWallboxRework = activeSkin === 'wallbox-amber' || activeSkin === 'wallbox-neon';
