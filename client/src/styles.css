@@ -5248,18 +5248,18 @@ textarea:focus-visible {
   max-width: 1120px;
   width: 100%;
   margin: auto;
-  padding: clamp(28px, 6vh, 64px) 0 0;
+  padding: clamp(8px, 1.8vh, 22px) 0 clamp(18px, 3vh, 30px);
 }
 
 /* Deep Matte-Black Shadow-Box Picture Frame (Large Wall-Mounted Gallery Proportions) */
 .mf-frame-outer {
   position: relative;
-  height: clamp(370px, 60vh, 510px);
+  height: clamp(290px, 51vh, 455px);
   width: auto;
   aspect-ratio: 3 / 3.92;
   max-width: 46vw;
   flex-shrink: 0;
-  margin-top: clamp(10px, 2vh, 24px);
+  margin-top: 0;
   padding: 17px;
   border-radius: 7px;
   background: linear-gradient(145deg, #272930 0%, #16171b 38%, #0f1013 100%);
@@ -6083,11 +6083,11 @@ textarea:focus-visible {
 .cd-deck-shelf-section {
   width: 100%;
   max-width: 1040px;
-  margin: 6px auto 0;
+  margin: clamp(8px, 1.4vh, 14px) auto 0;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   transition: opacity 0.45s ease;
 }
 
@@ -6098,9 +6098,10 @@ textarea:focus-visible {
 .cd-deck-shelf-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 2px 2px 4px;
+  margin-bottom: 6px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -6131,7 +6132,7 @@ textarea:focus-visible {
   gap: 14px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 6px 8px 8px;
+  padding: 8px 8px 6px;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
 }
