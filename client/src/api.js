@@ -282,4 +282,9 @@ export const api = {
   configureGeminiIntegration: (payload) => request('POST', '/api/integrations/gemini', payload),
   removeIntegration: (service) =>
     request('DELETE', `/api/integrations/${encodeURIComponent(service)}`),
+
+  // Tap-to-Share / NFC Quick Drop
+  sendQuickDrop: (payload) => request('POST', '/api/drop', payload),
+  getDropConfig: () => request('GET', '/api/drop/config'),
+  rotateDropToken: () => request('POST', '/api/drop/rotate-token', {}),
 };

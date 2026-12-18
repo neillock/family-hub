@@ -45,6 +45,7 @@ forbidden_file_patterns = [
     re.compile(r"\.db(-wal|-shm)?$"),
     re.compile(r"\.session_secret$"),
     re.compile(r"\.amoled_token$"),
+    re.compile(r"\.drop_token$"),
     re.compile(r"_tokens\.json$"),
     re.compile(r"integrations\.json$"),
     re.compile(r"\.(keystore|jks|apk|pem|key|crt)$"),

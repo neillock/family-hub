@@ -22,6 +22,7 @@ import { ConfirmModal } from './Modal';
 import { TimePickerField } from './DateTimePickers';
 import { ConnectedDevicesCard } from './ConnectedDevicesCard';
 import { IntegrationsSetupCard } from './IntegrationsSetupCard';
+import { NfcTapSetupCard } from './NfcTapSetupCard';
 
 const HUB_SECTION_OPTIONS = [
   { id: 'today', label: 'Today', desc: 'Daily agenda view for today at a glance' },
@@ -73,6 +74,7 @@ export function SettingsView({
   onRefreshTapo,
   onRefreshAuthStatus,
   onOpenOnboarding,
+  onOpenQuickDrop,
   onLoggedOut,
   onToast,
   onError,
@@ -899,6 +901,14 @@ export function SettingsView({
           authRole={authRole}
           onRefreshAuthStatus={onRefreshAuthStatus}
           onRequestLogout={() => setConfirmLogout(true)}
+          onToast={onToast}
+          onError={onError}
+        />
+
+        {/* 1a. Tap-to-Share (NFC Card & iPhone Shortcuts) */}
+        <NfcTapSetupCard
+          authRole={authRole}
+          onOpenQuickDrop={onOpenQuickDrop}
           onToast={onToast}
           onError={onError}
         />

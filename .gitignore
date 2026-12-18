@@ -19,6 +19,7 @@ data/
 *.db-shm
 .session_secret
 .amoled_token
+.drop_token
 *_tokens.json
 integrations.json
 certs/
