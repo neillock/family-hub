@@ -1036,9 +1036,9 @@ static void cd_rotator_task(void *arg)
         if (s_rot_playing) {
             int64_t dt_us = (last_frame_us > 0 && t0 > last_frame_us) ? (t0 - last_frame_us) : 24000LL;
             if (dt_us > 45000LL) dt_us = 45000LL;
-            /* Rock-steady 45 RPM (2700 deg10/sec = ~1.33s/rev, ~6.5 deg/frame at ~42 FPS) */
-            int32_t step = (int32_t)((dt_us * 2700LL) / 1000000LL);
-            if (step < 10) step = 10;
+            /* Calm ambient 10 RPM (600 deg10/sec = 6.0s/rev, ~1.5 deg/frame at ~40 FPS) */
+            int32_t step = (int32_t)((dt_us * 600LL) / 1000000LL);
+            if (step < 4) step = 4;
             s_cd_angle_deg10 = (s_cd_angle_deg10 + step) % 3600;
         }
         last_frame_us = t0;
