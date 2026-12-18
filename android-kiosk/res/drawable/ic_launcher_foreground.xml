@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean modern house roof + warm sun/hub emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28 L26,51 L32,51 L32,76 L76,76 L76,51 L82,51 Z" />
+    <path
+        android:fillColor="#2D6A4F"
+        android:pathData="M47,56 L61,56 L61,76 L47,76 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,40 a5,5 0 1,0 0,10 a5,5 0 1,0 0,-10 Z" />
+</vector>

@@ -1,0 +1,19 @@
+{
+  "name": "Family Hub",
+  "short_name": "Family Hub",
+  "description": "Shared family calendar, chores, meal planner, grocery lists, and house Sonos controller.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

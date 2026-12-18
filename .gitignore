@@ -1,0 +1,42 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.log
+npm-debug.log*
+
+# Secrets, local env, and runtime data (NEVER commit)
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+.session_secret
+.amoled_token
+*_tokens.json
+integrations.json
+certs/
+*.crt
+*.key
+*.pem
+
+# Android Kiosk binaries & signing keys (NEVER commit)
+apks/
+android-kiosk/build/
+android-kiosk/*.apk
+android-kiosk/*.keystore
+android-kiosk/*.jks
+android-kiosk/res/values/hub_config.xml
+
+# Waveshare AMOLED companion secrets & ESP-IDF build artifacts (NEVER commit)
+amoled-companion/build/
+amoled-companion/managed_components/
+amoled-companion/sdkconfig.old
+amoled-companion/main/wifi_secrets.h
+amoled-companion/main/device_secrets.h

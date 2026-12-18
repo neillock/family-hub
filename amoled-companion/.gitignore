@@ -1,0 +1,6 @@
+build/
+managed_components/
+sdkconfig.old
+main/wifi_secrets.h
+main/device_secrets.h
+.DS_Store
