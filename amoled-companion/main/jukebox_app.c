@@ -61,7 +61,7 @@ static const char *TAG = "jukebox";
 #define CD_SCALE_PLAYING     256   /* Exact 1:1 (384px) zero-transform blit when playing! */
 #define MAX_ROOMS            12
 #define STATE_JSON_BUF_SIZE  4096
-#define POLL_INTERVAL_MS     2500
+#define POLL_INTERVAL_MS     1200
 #define UI_TICK_MS           16    /* 60 Hz UI tick for smooth frame pacing */
 
 typedef struct {
@@ -872,7 +872,7 @@ static void jukebox_worker_task(void *arg)
             }
             /* If we just skipped tracks and Sonos hasn't updated artwork yet, re-poll quickly */
             if (track_skip_pending && strcmp(prev_art, s_loaded_art_id) == 0) {
-                vTaskDelay(pdMS_TO_TICKS(550));
+                vTaskDelay(pdMS_TO_TICKS(300));
                 http_fetch_state(false);
             }
             last_poll_us = esp_timer_get_time();

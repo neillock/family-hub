@@ -990,18 +990,28 @@ export function App() {
               jukeboxSession={jukeboxSession}
               addRequest={jukeboxAddRequest}
               onSetItems={setJukeboxItems}
-              onPlayCd={({ roomId, item, seq }) => {
+              onPlayCd={({ roomId, item, seq, optimistic, confirmed, previousTrackKey }) => {
                 if (Number(seq || 0) > lastJukeboxSeqRef.current) {
                   lastJukeboxSeqRef.current = Number(seq);
                 }
                 jukeboxPausedSinceRef.current = null;
-                setJukeboxSession({ seq: seq || lastJukeboxSeqRef.current, roomId, item, startedAt: Date.now() });
+                setJukeboxSession((prev) => ({
+                  seq: seq || lastJukeboxSeqRef.current,
+                  roomId,
+                  item,
+                  optimistic: Boolean(optimistic),
+                  previousTrackKey,
+                  startedAt: confirmed && prev?.item?.id === item?.id && prev?.startedAt ? prev.startedAt : Date.now(),
+                }));
                 manualNightRef.current = false;
                 setNightSleepActive(false);
                 setScreensaverActive(false);
                 setCdDeckOpen(true);
-                refreshSonos();
-                setTimeout(() => refreshSonos(), 1400);
+                if (!optimistic) {
+                  refreshSonos();
+                  setTimeout(() => refreshSonos(), 650);
+                  setTimeout(() => refreshSonos(), 1800);
+                }
               }}
               onOpenDeck={() => {
                 if (!jukeboxSession) {
@@ -1102,19 +1112,24 @@ export function App() {
           items={jukeboxItems}
           members={members}
           onRefreshAuthStatus={loadAuthStatus}
-          onSelectCd={({ roomId, item, seq }) => {
+          onSelectCd={({ roomId, item, seq, optimistic, confirmed, previousTrackKey }) => {
             if (Number(seq || 0) > lastJukeboxSeqRef.current) {
               lastJukeboxSeqRef.current = Number(seq);
             }
             jukeboxPausedSinceRef.current = null;
-            setJukeboxSession({
+            setJukeboxSession((prev) => ({
               seq: seq || lastJukeboxSeqRef.current,
               roomId,
               item,
-              startedAt: Date.now(),
-            });
-            refreshSonos();
-            setTimeout(() => refreshSonos(), 1400);
+              optimistic: Boolean(optimistic),
+              previousTrackKey,
+              startedAt: confirmed && prev?.item?.id === item?.id && prev?.startedAt ? prev.startedAt : Date.now(),
+            }));
+            if (!optimistic) {
+              refreshSonos();
+              setTimeout(() => refreshSonos(), 650);
+              setTimeout(() => refreshSonos(), 1800);
+            }
           }}
           onSwitchRoom={(nextRoomId) => {
             lastActivityRef.current = Date.now();

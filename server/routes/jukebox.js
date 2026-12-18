@@ -36,6 +36,7 @@ function safeJsonArray(raw) {
 export function createJukeboxRouter(db, sonosService, spotifyService, options = {}) {
   const router = Router();
   const deviceService = options.deviceService || null;
+  const onPrewarmArt = typeof options.onPrewarmArt === 'function' ? options.onPrewarmArt : null;
   const requireParent =
     typeof options.requireParent === 'function'
       ? options.requireParent
@@ -322,6 +323,10 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
       }
 
       const item = formatRow(row);
+      // Eagerly pre-warm the AMOLED 256px circular cover in parallel with Sonos queueing
+      if (onPrewarmArt && item.artProxyUrl) {
+        onPrewarmArt(item.artProxyUrl, roomId);
+      }
       const result = await sonosService.playSpotifyUri(roomId, item.uri, {
         title: item.title,
         artist: item.artist,

@@ -93,11 +93,16 @@ export function createApp({ dbPath, dataDir } = {}) {
   const geminiRouter = createGeminiRouter(geminiService, {
     requireParent: auth.requireParent
   });
+  const amoledRouter = createAmoledRouter(sonosService, {
+    getDefaultRoom,
+    deviceService,
+    spotifyService,
+  });
   const jukeboxRouter = createJukeboxRouter(db, sonosService, spotifyService, {
     requireParent: auth.requireParent,
-    deviceService
+    deviceService,
+    onPrewarmArt: (artProxyUrl, roomId) => amoledRouter.prewarmArt(artProxyUrl, roomId),
   });
-  const amoledRouter = createAmoledRouter(sonosService, { getDefaultRoom, deviceService });
   const devicesRouter = createDevicesRouter(deviceService);
   const integrationsRouter = createIntegrationsRouter({
     integrationsConfig,

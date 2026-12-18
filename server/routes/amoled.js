@@ -12,8 +12,8 @@ const ART_SCRIPT = path.resolve(__dirname, '..', 'amoled_art.py');
 const TOKEN_FILE = path.join(DATA_DIR, '.amoled_token');
 const OTA_DIR = path.join(DATA_DIR, 'amoled_ota');
 const OTA_BIN_FILE = path.join(OTA_DIR, 'firmware.bin');
-const MAX_ART_CACHE = 32;
-const DEFAULT_ART_SIZE = 260;
+const MAX_ART_CACHE = 48;
+const DEFAULT_ART_SIZE = 256;
 const ESP_APP_DESC_OFFSET = 32;
 const ESP_APP_DESC_MAGIC = 0xabcd5432;
 
@@ -233,6 +233,7 @@ export function createAmoledRouter(sonosService, options = {}) {
   const router = Router();
   const deviceToken = loadOrCreateAmoledToken();
   const deviceService = options.deviceService || null;
+  const spotifyService = options.spotifyService || null;
   const artCache = new Map();
   const artInFlight = new Map();
   const recentArtByRoom = new Map();
@@ -252,15 +253,20 @@ export function createAmoledRouter(sonosService, options = {}) {
 
     const promise = (async () => {
       const parsed = new URL(artProxyUrl, 'http://localhost');
-      const roomIdParam = parsed.searchParams.get('roomId') || undefined;
-      const artPathParam = parsed.searchParams.get('path') || undefined;
-      const artUrlParam = parsed.searchParams.get('url') || undefined;
+      let art;
+      if (parsed.pathname === '/api/spotify/art' && spotifyService?.fetchArt) {
+        art = await spotifyService.fetchArt(parsed.searchParams.get('url') || '');
+      } else {
+        const roomIdParam = parsed.searchParams.get('roomId') || undefined;
+        const artPathParam = parsed.searchParams.get('path') || undefined;
+        const artUrlParam = parsed.searchParams.get('url') || undefined;
 
-      const art = await sonosService.fetchArt({
-        roomId: roomIdParam,
-        path: artPathParam,
-        url: artUrlParam,
-      });
+        art = await sonosService.fetchArt({
+          roomId: roomIdParam,
+          path: artPathParam,
+          url: artUrlParam,
+        });
+      }
 
       const rgb565 = await artWorker.convert(art.buffer, size);
 
@@ -380,12 +386,15 @@ export function createAmoledRouter(sonosService, options = {}) {
         ? crypto.createHash('sha1').update(`${artProxyUrl}:noborder`).digest('hex').slice(0, 12)
         : '';
 
-      // Record latest art URL per room and pre-warm RGB565 conversion in parallel
+      // Record latest art URL per room and pre-warm 256px RGB565 conversion in parallel
       const nowMs = Date.now();
       for (const c of coords) {
         const u = c.coord?.track?.artProxyUrl || '';
         if (u) {
           recentArtByRoom.set(c.id, { artProxyUrl: u, at: nowMs });
+          if (c.playing && !artCache.has(`${u}::${artSize}`)) {
+            getOrBuildCircularArt(u, artSize).catch(() => {});
+          }
         }
       }
       if (artProxyUrl && !artCache.has(`${artProxyUrl}::${artSize}`)) {
@@ -477,6 +486,23 @@ export function createAmoledRouter(sonosService, options = {}) {
         console.log(`[amoled] command ${action} -> ${result?.action || action} on ${roomId}`);
         if (action === 'next' || action === 'previous') {
           recentArtByRoom.delete(roomId);
+          // Eagerly pre-warm the skipped track's 256px RGB565 cover in background
+          setTimeout(() => {
+            sonosService
+              .getSonosState(getDefaultRoom())
+              .then((st) => {
+                const coords = deduplicateCoordinators(st.rooms || []);
+                const match = coords.find((c) => c.id === roomId) || coords.find((c) => c.playing);
+                const u = match?.coord?.track?.artProxyUrl || '';
+                if (match && u) {
+                  recentArtByRoom.set(match.id, { artProxyUrl: u, at: Date.now() });
+                  if (!artCache.has(`${u}::${DEFAULT_ART_SIZE}`)) {
+                    getOrBuildCircularArt(u, DEFAULT_ART_SIZE).catch(() => {});
+                  }
+                }
+              })
+              .catch(() => {});
+          }, 260);
         }
         return res.json({ ok: true, action: result?.action || action });
       }
@@ -510,6 +536,16 @@ export function createAmoledRouter(sonosService, options = {}) {
     });
     return stream.pipe(res);
   });
+
+  router.prewarmArt = (artProxyUrl, roomId = '', size = DEFAULT_ART_SIZE) => {
+    if (!artProxyUrl || typeof artProxyUrl !== 'string') return;
+    if (roomId) {
+      recentArtByRoom.set(roomId, { artProxyUrl, at: Date.now() });
+    }
+    if (!artCache.has(`${artProxyUrl}::${size}`)) {
+      getOrBuildCircularArt(artProxyUrl, size).catch(() => {});
+    }
+  };
 
   return router;
 }
