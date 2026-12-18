@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Image, Send, Smartphone, Upload, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Send, Smartphone, Upload, X } from 'lucide-react';
 import { api } from '../api';
 
 function readFileAsDataUrl(file) {
@@ -15,8 +15,22 @@ export function QuickDropModal({ open, defaultTarget = 'all', onClose, onToast, 
   const [content, setContent] = useState('');
   const [sender, setSender] = useState(() => localStorage.getItem('fh_drop_sender') || 'iPhone');
   const [target, setTarget] = useState(defaultTarget || 'all');
+  const [targets, setTargets] = useState([]);
   const [sending, setSending] = useState(false);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTarget(defaultTarget || 'all');
+    api
+      .getDropTargets()
+      .then((res) => {
+        setTargets(Array.isArray(res?.targets) ? res.targets : []);
+      })
+      .catch(() => {
+        setTargets([]);
+      });
+  }, [open, defaultTarget]);
 
   if (!open) return null;
 
@@ -99,13 +113,23 @@ export function QuickDropModal({ open, defaultTarget = 'all', onClose, onToast, 
             </div>
             <div className="form-field">
               <label htmlFor="qdrop-target">Target Tablet</label>
-              <input
+              <select
                 id="qdrop-target"
-                type="text"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder="all, hd10, kitchen…"
-              />
+              >
+                <option value="all">All Wall Tablets</option>
+                {targets.map((t) => (
+                  <option key={t.id} value={t.name}>
+                    {t.name}{t.model ? ` (${t.model})` : ''}
+                  </option>
+                ))}
+                {target &&
+                  target !== 'all' &&
+                  !targets.some((t) => t.name === target) && (
+                    <option value={target}>{target}</option>
+                  )}
+              </select>
             </div>
           </div>
 

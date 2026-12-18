@@ -285,6 +285,7 @@ export const api = {
 
   // Tap-to-Share / NFC Quick Drop
   sendQuickDrop: (payload) => request('POST', '/api/drop', payload),
+  getDropTargets: () => request('GET', '/api/drop/targets'),
   getDropConfig: () => request('GET', '/api/drop/config'),
   rotateDropToken: () => request('POST', '/api/drop/rotate-token', {}),
 };

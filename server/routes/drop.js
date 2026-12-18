@@ -113,6 +113,7 @@ function extractSpotifyMatch(raw) {
 export function createDropRouter({
   spotifyService,
   photosService,
+  deviceService,
   requireAuth,
   requireParent,
   requireCsrf,
@@ -312,6 +313,21 @@ export function createDropRouter({
   // GET /api/drop/latest — Latest active drop for authenticated clients
   router.get('/latest', requireAuth, (_req, res) => {
     return res.json({ drop: getLatestDrop() });
+  });
+
+  // GET /api/drop/targets — Non-sensitive list of wall tablets for Target Tablet dropdown
+  router.get('/targets', requireAuth, (_req, res) => {
+    const all = deviceService && typeof deviceService.listDevices === 'function'
+      ? deviceService.listDevices()
+      : [];
+    const targets = all
+      .filter((d) => !d.terminated && (d.deviceType === 'fire_tablet' || d.role === 'kiosk'))
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        model: d.model || '',
+      }));
+    return res.json({ targets });
   });
 
   // GET /api/drop/config — Parent-only token + recent history for NFC / Shortcuts setup card

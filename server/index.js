@@ -103,6 +103,7 @@ export function createApp({ dbPath, dataDir } = {}) {
   const dropRouter = createDropRouter({
     spotifyService,
     photosService,
+    deviceService,
     requireAuth: auth.requireAuth,
     requireParent: auth.requireParent,
     requireCsrf: auth.requireCsrf,
