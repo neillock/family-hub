@@ -269,6 +269,7 @@ export function createApp({ dbPath, dataDir } = {}) {
     '/api/auth',
     auth.createAuthRouter({
       getActiveJukebox: () => jukeboxRouter.getActiveSession(),
+      getJukeboxVersion: () => jukeboxRouter.getShelfVersion(),
       getLatestDrop: () => dropRouter.getLatestDrop(),
       deviceService
     })

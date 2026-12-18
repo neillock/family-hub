@@ -35,6 +35,7 @@ export function QuickDropOverlay({
   settings,
   onDismiss,
   onPlayStarted,
+  onJukeboxUpdated,
   onRefreshBootstrap,
   onRefreshPhotos,
   onOpenScreensaver,
@@ -101,7 +102,7 @@ export function QuickDropOverlay({
   async function handleAddToJukeboxShelf(member) {
     setBusyAction(`shelf-${member.id}`);
     try {
-      await api.addJukeboxItem({
+      const res = await api.addJukeboxItem({
         title: drop.title,
         artist: drop.artist || '',
         uri: drop.uri,
@@ -110,6 +111,9 @@ export function QuickDropOverlay({
         trackCount: drop.trackCount ?? null,
         memberId: member.id,
       });
+      if (onJukeboxUpdated && Array.isArray(res?.items)) {
+        onJukeboxUpdated(res.items);
+      }
       setAddedShelfMember(member.name);
       onToast?.(`Added "${drop.title}" to ${member.name}'s shelf!`);
       onRefreshBootstrap?.();

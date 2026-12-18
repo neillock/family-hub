@@ -161,6 +161,7 @@ export function App() {
   const manualNightRef = useRef(false);
   const wasInNightWindowRef = useRef(false);
   const lastJukeboxSeqRef = useRef(0);
+  const lastJukeboxVersionRef = useRef(null);
   const lastDropSeqRef = useRef(0);
   const jukeboxPausedSinceRef = useRef(null);
   const buildIdRef = useRef(null);
@@ -296,6 +297,20 @@ export function App() {
             setScreensaverActive(false);
             setCdDeckOpen(true);
           }
+        }
+      }
+
+      if (status.authenticated && typeof status.jukeboxVersion === 'number') {
+        if (lastJukeboxVersionRef.current === null) {
+          lastJukeboxVersionRef.current = status.jukeboxVersion;
+        } else if (status.jukeboxVersion !== lastJukeboxVersionRef.current) {
+          lastJukeboxVersionRef.current = status.jukeboxVersion;
+          api
+            .getJukeboxItems()
+            .then((data) => {
+              if (Array.isArray(data?.items)) setJukeboxItems(data.items);
+            })
+            .catch(() => {});
         }
       }
 
@@ -1163,6 +1178,7 @@ export function App() {
             refreshSonos();
             setTimeout(() => refreshSonos(), 700);
           }}
+          onJukeboxUpdated={setJukeboxItems}
           onRefreshBootstrap={refreshBootstrap}
           onRefreshPhotos={refreshPhotos}
           onOpenScreensaver={() => setScreensaverActive(true)}
