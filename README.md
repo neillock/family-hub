@@ -2,6 +2,49 @@
 
 A self-hosted, Skylight-inspired **Family Wall Display, Smart Home Controller & Interactive Jukebox** built to run on a Raspberry Pi (or any Mac/Linux machine) and bring old **Amazon Fire tablets** (HD 8 / HD 10), Android tablets, phones, and an optional **Waveshare ESP32-S3-Touch-AMOLED-1.75C** mini Jukebox puck to life.
 
+![Family Hub Wall-Mounted CD Player Jukebox](docs/screenshots/jukebox-cd.png)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Family Calendar &amp; Pinned Countdowns</strong><br/>
+      <img src="docs/screenshots/calendar.png" alt="Family Calendar Week View" />
+    </td>
+    <td width="50%">
+      <strong>Kids' Chores, Routines &amp; Stars Shop</strong><br/>
+      <img src="docs/screenshots/chores.png" alt="Chores and Stars View" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Marshall Vinyl 45 RPM Jukebox Deck</strong><br/>
+      <img src="docs/screenshots/jukebox-marshall.png" alt="Marshall Vinyl 45 RPM Jukebox" />
+    </td>
+    <td width="50%">
+      <strong>SL Wallbox 50 (80s Neon Backlit Glass)</strong><br/>
+      <img src="docs/screenshots/jukebox-wallbox.png" alt="SL Wallbox 50 80s Neon Jukebox" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Family Music Shelves (Sonos + Spotify)</strong><br/>
+      <img src="docs/screenshots/jukebox-shelves.png" alt="Jukebox Family Shelves" />
+    </td>
+    <td width="50%">
+      <strong>Local Smart Lights &amp; Switches (Tapo, Kasa &amp; Govee)</strong><br/>
+      <img src="docs/screenshots/lights.png" alt="Smart Lights and Switches" />
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Guided In-App Integrations Setup (Zero SSH <code>.env</code> Editing)</strong></summary>
+<br/>
+<img src="docs/screenshots/settings-integrations.png" alt="Guided Integrations Setup in Settings" />
+</details>
+
 ## What's Included
 
 - **Family Calendar & Today Agenda** — Colour-coded per family member, two-way **Google Calendar** OAuth sync (with family invites), free read-only `.ics` calendar feeds (Google / Apple iCloud), pinned notes, and countdowns.
