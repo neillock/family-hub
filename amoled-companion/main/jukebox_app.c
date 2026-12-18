@@ -61,7 +61,7 @@ static const char *TAG = "jukebox";
 #define CD_SCALE_PLAYING     256   /* Exact 1:1 (384px) zero-transform blit when playing! */
 #define MAX_ROOMS            12
 #define STATE_JSON_BUF_SIZE  4096
-#define POLL_INTERVAL_MS     2500
+#define POLL_INTERVAL_MS     1200
 #define UI_TICK_MS           16    /* 60 Hz UI tick for smooth frame pacing */
 
 typedef struct {
@@ -872,7 +872,7 @@ static void jukebox_worker_task(void *arg)
             }
             /* If we just skipped tracks and Sonos hasn't updated artwork yet, re-poll quickly */
             if (track_skip_pending && strcmp(prev_art, s_loaded_art_id) == 0) {
-                vTaskDelay(pdMS_TO_TICKS(550));
+                vTaskDelay(pdMS_TO_TICKS(300));
                 http_fetch_state(false);
             }
             last_poll_us = esp_timer_get_time();
@@ -1036,9 +1036,9 @@ static void cd_rotator_task(void *arg)
         if (s_rot_playing) {
             int64_t dt_us = (last_frame_us > 0 && t0 > last_frame_us) ? (t0 - last_frame_us) : 24000LL;
             if (dt_us > 45000LL) dt_us = 45000LL;
-            /* Rock-steady 45 RPM (2700 deg10/sec = ~1.33s/rev, ~6.5 deg/frame at ~42 FPS) */
-            int32_t step = (int32_t)((dt_us * 2700LL) / 1000000LL);
-            if (step < 10) step = 10;
+            /* Calm ambient 10 RPM (600 deg10/sec = 6.0s/rev, ~1.5 deg/frame at ~40 FPS) */
+            int32_t step = (int32_t)((dt_us * 600LL) / 1000000LL);
+            if (step < 4) step = 4;
             s_cd_angle_deg10 = (s_cd_angle_deg10 + step) % 3600;
         }
         last_frame_us = t0;

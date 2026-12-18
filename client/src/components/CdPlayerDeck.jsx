@@ -84,7 +84,18 @@ export function CdPlayerDeck({
     rooms[0] ||
     null;
 
-  const isPlaying = room?.transportState === 'PLAYING';
+  const currentTrackKey = `${room?.track?.title || ''}::${room?.track?.artProxyUrl || ''}`;
+  const sessionAgeMs = jukeboxSession?.startedAt ? now.getTime() - jukeboxSession.startedAt : Infinity;
+  const isCdTransitioning = Boolean(
+    jukeboxSession?.item &&
+      sessionAgeMs < 7500 &&
+      (jukeboxSession.optimistic ||
+        !room?.track?.title ||
+        (jukeboxSession.previousTrackKey !== undefined &&
+          currentTrackKey === jukeboxSession.previousTrackKey))
+  );
+
+  const isPlaying = isCdTransitioning || room?.transportState === 'PLAYING';
   const [busy, setBusy] = useState(false);
   const [switchingCdId, setSwitchingCdId] = useState(null);
   const [shelfFilter, setShelfFilter] = useState('all'); // 'all' | memberId
@@ -229,8 +240,8 @@ export function CdPlayerDeck({
     return list;
   }, [rooms, room]);
 
-  const durationSec = parseClockSeconds(room?.track?.duration);
-  const serverPosSec = parseClockSeconds(room?.track?.position);
+  const durationSec = isCdTransitioning ? 0 : parseClockSeconds(room?.track?.duration);
+  const serverPosSec = isCdTransitioning ? 0 : parseClockSeconds(room?.track?.position);
   const [displayPos, setDisplayPos] = useState(serverPosSec);
   const [seeking, setSeeking] = useState(false);
   const [draftVolume, setDraftVolume] = useState(null);
@@ -295,29 +306,32 @@ export function CdPlayerDeck({
     return (items || []).filter((it) => Number(it.memberId) === Number(shelfFilter));
   }, [items, shelfFilter]);
 
-  // Prefer live Sonos track artwork, falling back smoothly to the Jukebox CD cover art
+  // Prefer new CD cover during optimistic transition, then seamlessly hand over to live Sonos artwork
   const liveArt = isSafeLocalArtUrl(room?.track?.artProxyUrl)
     ? room.track.artProxyUrl
     : null;
   const cdArt = isSafeLocalArtUrl(jukeboxSession?.item?.artProxyUrl)
     ? jukeboxSession.item.artProxyUrl
     : null;
-  const coverUrl = liveArt || cdArt;
+  const coverUrl = isCdTransitioning ? cdArt || liveArt : liveArt || cdArt;
 
   const roomLabel =
     Array.isArray(room?.memberNames) && room.memberNames.length > 1
       ? room.memberNames.join(' + ')
       : room?.name || 'Sonos';
 
-  const trackTitle =
-    room?.track?.title || jukeboxSession?.item?.title || 'Loading CD…';
-  const trackArtist =
-    room?.track?.artist || jukeboxSession?.item?.artist || '';
-  const albumTitle =
-    room?.track?.album ||
-    (jukeboxSession?.item?.title && jukeboxSession.item.title !== trackTitle
-      ? jukeboxSession.item.title
-      : '');
+  const trackTitle = isCdTransitioning
+    ? jukeboxSession?.item?.title || 'Loading CD…'
+    : room?.track?.title || jukeboxSession?.item?.title || 'Loading CD…';
+  const trackArtist = isCdTransitioning
+    ? jukeboxSession?.item?.artist || ''
+    : room?.track?.artist || jukeboxSession?.item?.artist || '';
+  const albumTitle = isCdTransitioning
+    ? ''
+    : room?.track?.album ||
+      (jukeboxSession?.item?.title && jukeboxSession.item.title !== trackTitle
+        ? jukeboxSession.item.title
+        : '');
 
   const trackNoDisplay =
     Number.isInteger(room?.queueTrackNumber) && room.queueTrackNumber > 0
@@ -343,14 +357,26 @@ export function CdPlayerDeck({
     e.stopPropagation();
     if (switchingCdId || !onSelectCd) return;
     if (jukeboxSession?.item?.id === item.id) return;
+    const targetRoomId = room?.id || jukeboxSession?.roomId || '';
+    const previousTrackKey = `${room?.track?.title || ''}::${room?.track?.artProxyUrl || ''}`;
     setSwitchingCdId(item.id);
+    // Instantly swap & spin the new CD cover while Sonos queues it in the background
+    onSelectCd({
+      seq: 0,
+      roomId: targetRoomId,
+      item,
+      optimistic: true,
+      previousTrackKey,
+    });
     try {
-      const targetRoomId = room?.id || jukeboxSession?.roomId || '';
       const res = await api.playJukeboxItem(item.id, targetRoomId);
       onSelectCd({
         seq: res.activeSession?.seq || 0,
         roomId: res.roomId || targetRoomId,
         item: res.item || item,
+        optimistic: false,
+        confirmed: true,
+        previousTrackKey,
       });
     } catch (err) {
       onError && onError(err.message || `Could not play "${item.title}"`);
@@ -1134,7 +1160,9 @@ export function CdPlayerDeck({
             <div className="cd-deck-shelf-scroll" role="list" aria-label="CD covers on shelf">
               {shelfCds.map((item) => {
                 const itemArt = isSafeLocalArtUrl(item.artProxyUrl) ? item.artProxyUrl : null;
-                const isSelected = jukeboxSession?.item?.id === item.id;
+                const isSelected =
+                  (isCdTransitioning || room?.usingQueue !== false) &&
+                  jukeboxSession?.item?.id === item.id;
                 const isSwitching = switchingCdId === item.id;
                 return (
                   <button
@@ -1242,7 +1270,8 @@ export function CdPlayerDeck({
               <div className="cd-nextup-empty">Loading queue…</div>
             ) : activeQueueItems.length === 0 ? (
               <div className="cd-nextup-empty">
-                No queued tracks right now (live radio or empty queue). Pick an album or playlist from the shelf to see Up Next.
+                {activeQueueData?.message ||
+                  'No queued tracks right now (live radio or empty queue). Pick an album or playlist from the shelf to see Up Next.'}
               </div>
             ) : (
               <div className="cd-nextup-list">

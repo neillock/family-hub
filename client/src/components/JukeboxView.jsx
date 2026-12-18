@@ -321,13 +321,25 @@ export function JukeboxView({
       return;
     }
     const roomId = targetRoom?.id || '';
+    const previousTrackKey = `${targetRoom?.track?.title || ''}::${targetRoom?.track?.artProxyUrl || ''}`;
     setPlayingId(item.id);
+    // Optimistically open & spin the CD deck immediately (0 ms) using the already-cached shelf artwork
+    onPlayCd({
+      seq: 0,
+      roomId,
+      item,
+      optimistic: true,
+      previousTrackKey,
+    });
     try {
       const res = await api.playJukeboxItem(item.id, roomId);
       onPlayCd({
         seq: res.activeSession?.seq || 0,
         roomId: res.roomId || roomId,
         item: res.item || item,
+        optimistic: false,
+        confirmed: true,
+        previousTrackKey,
       });
     } catch (err) {
       onError(err.message || `Could not play "${item.title}"`);
