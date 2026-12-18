@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import { DATA_DIR, PROJECT_ROOT, ensureDataDir } from '../db.js';
@@ -100,16 +100,32 @@ class CircularArtWorker {
     this.inFlight = null;
   }
 
+  _resolvePythonBin() {
+    if (this._pythonBin) return this._pythonBin;
+    const candidates = [
+      path.join(PROJECT_ROOT, '.venv', 'bin', 'python3'),
+      '/usr/bin/python3',
+      'python3',
+    ];
+    for (const bin of candidates) {
+      if (bin.startsWith('/') && !fs.existsSync(bin)) continue;
+      try {
+        execFileSync(bin, ['-c', 'import PIL'], { stdio: 'ignore', timeout: 3000 });
+        this._pythonBin = bin;
+        return bin;
+      } catch {
+        // Try next candidate
+      }
+    }
+    this._pythonBin = 'python3';
+    return this._pythonBin;
+  }
+
   _ensureChild() {
     if (this.child && !this.child.killed && this.child.exitCode === null) {
       return this.child;
     }
-    const venvPython = path.join(PROJECT_ROOT, '.venv', 'bin', 'python3');
-    const pythonBin = fs.existsSync(venvPython)
-      ? venvPython
-      : fs.existsSync('/usr/bin/python3')
-        ? '/usr/bin/python3'
-        : 'python3';
+    const pythonBin = this._resolvePythonBin();
     const child = spawn(pythonBin, [ART_SCRIPT, '--worker'], {
       stdio: ['pipe', 'pipe', 'ignore'],
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
