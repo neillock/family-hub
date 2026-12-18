@@ -74,6 +74,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
 
   let activeSession = null;
   let sessionSeq = 0;
+  let shelfVersion = 1;
 
   // Pre-pin every persisted Jukebox shelf cover on startup so tablets never see 403 broken art after a Pi restart
   if (spotifyService && typeof spotifyService._registerArtUrl === 'function') {
@@ -212,6 +213,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
     );
 
     const items = stmtList.all().map(formatRow);
+    shelfVersion += 1;
     return res.status(201).json({ items });
   });
 
@@ -239,6 +241,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
       });
     });
     const items = stmtList.all().map(formatRow);
+    shelfVersion += 1;
     return res.json({ ok: true, items });
   });
 
@@ -259,6 +262,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
       return res.status(409).json({ error: 'That CD is already on that family member’s shelf' });
     }
     const items = stmtList.all().map(formatRow);
+    shelfVersion += 1;
     return res.json({ ok: true, items });
   });
 
@@ -273,6 +277,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
       return res.status(404).json({ error: 'CD not found' });
     }
     const items = stmtList.all().map(formatRow);
+    shelfVersion += 1;
     return res.json({ ok: true, items });
   });
 
@@ -356,6 +361,7 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
   });
 
   router.getActiveSession = () => activeSession;
+  router.getShelfVersion = () => shelfVersion;
   router.clearActiveSession = () => {
     activeSession = null;
   };

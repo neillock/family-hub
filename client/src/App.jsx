@@ -12,6 +12,8 @@ import { NightSleepOverlay } from './components/NightSleepOverlay';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { QrCodeModal } from './components/QrCodeModal';
 import { QuickAddModal } from './components/QuickAddModal';
+import { QuickDropModal } from './components/QuickDropModal';
+import { QuickDropOverlay } from './components/QuickDropOverlay';
 import { Screensaver } from './components/Screensaver';
 import { SettingsView } from './components/SettingsView';
 import { SmartHomeView } from './components/SmartHomeView';
@@ -133,6 +135,21 @@ export function App() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [quickDropOpen, setQuickDropOpen] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('drop') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [quickDropTarget, setQuickDropTarget] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('target') || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const [activeDrop, setActiveDrop] = useState(null);
   const [nextUpRequest, setNextUpRequest] = useState(null);
   const [jukeboxAddRequest, setJukeboxAddRequest] = useState(null);
   const [toast, setToast] = useState(null);
@@ -144,6 +161,8 @@ export function App() {
   const manualNightRef = useRef(false);
   const wasInNightWindowRef = useRef(false);
   const lastJukeboxSeqRef = useRef(0);
+  const lastJukeboxVersionRef = useRef(null);
+  const lastDropSeqRef = useRef(0);
   const jukeboxPausedSinceRef = useRef(null);
   const buildIdRef = useRef(null);
   const kioskCmdRef = useRef(null);
@@ -277,6 +296,45 @@ export function App() {
             setNightSleepActive(false);
             setScreensaverActive(false);
             setCdDeckOpen(true);
+          }
+        }
+      }
+
+      if (status.authenticated && typeof status.jukeboxVersion === 'number') {
+        if (lastJukeboxVersionRef.current === null) {
+          lastJukeboxVersionRef.current = status.jukeboxVersion;
+        } else if (status.jukeboxVersion !== lastJukeboxVersionRef.current) {
+          lastJukeboxVersionRef.current = status.jukeboxVersion;
+          api
+            .getJukeboxItems()
+            .then((data) => {
+              if (Array.isArray(data?.items)) setJukeboxItems(data.items);
+            })
+            .catch(() => {});
+        }
+      }
+
+      if (status.authenticated && status.latestDrop && Number(status.latestDrop.seq || 0) > lastDropSeqRef.current) {
+        const drop = status.latestDrop;
+        const prevDropSeq = lastDropSeqRef.current;
+        lastDropSeqRef.current = Number(drop.seq);
+        const isFreshDrop = Date.now() - Number(drop.createdAt || 0) < 90000;
+        const target = String(drop.target || 'all').trim().toLowerCase();
+        const devId = String(status.device?.id || '').toLowerCase();
+        const devName = String(status.device?.name || '').toLowerCase();
+        const devModel = String(status.device?.model || '').toLowerCase();
+        const matchesThisDevice =
+          target === '' ||
+          target === 'all' ||
+          (devId && devId === target) ||
+          (devName && devName.includes(target)) ||
+          (devModel && devModel.includes(target));
+
+        if ((prevDropSeq > 0 || isFreshDrop) && matchesThisDevice && !status.device?.paused) {
+          if (status.role === 'kiosk') {
+            lastActivityRef.current = Date.now();
+            setScreensaverActive(false);
+            setActiveDrop(drop);
           }
         }
       }
@@ -596,8 +654,8 @@ export function App() {
       if (!document.hidden) refreshPhotos();
     }, 30 * 60000);
 
-    // Keep paired kiosk session sliding-renewed, execute remote commands quickly, & auto-reload on Pi deploys
-    const heartbeatMs = auth.role === 'kiosk' ? 6000 : 60000;
+    // Keep paired kiosk session sliding-renewed, execute remote commands & NFC drops quickly
+    const heartbeatMs = auth.role === 'kiosk' ? 2500 : 60000;
     const heartbeatTimer = setInterval(() => {
       if (!document.hidden) loadAuthStatus();
     }, heartbeatMs);
@@ -1066,6 +1124,10 @@ export function App() {
               onRefreshTapo={refreshTapo}
               onRefreshAuthStatus={loadAuthStatus}
               onOpenOnboarding={() => setOnboardingOpen(true)}
+              onOpenQuickDrop={(target) => {
+                setQuickDropTarget(target || 'all');
+                setQuickDropOpen(true);
+              }}
               onLoggedOut={handleUnauthorized}
               onToast={showToast}
               onError={showError}
@@ -1088,6 +1150,52 @@ export function App() {
       />
 
       <QrCodeModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+
+      <QuickDropModal
+        open={quickDropOpen}
+        defaultTarget={quickDropTarget}
+        onClose={() => {
+          setQuickDropOpen(false);
+          if (window.location.search.includes('drop=1')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+          }
+        }}
+        onToast={showToast}
+        onError={showError}
+      />
+
+      {activeDrop && !nightSleepActive && !devicePaused && (
+        <QuickDropOverlay
+          drop={activeDrop}
+          members={members}
+          sonosState={sonosState}
+          settings={settings}
+          onDismiss={() => {
+            lastActivityRef.current = Date.now();
+            setActiveDrop(null);
+          }}
+          onPlayStarted={({ roomId, item }) => {
+            jukeboxPausedSinceRef.current = null;
+            setJukeboxSession({
+              seq: lastJukeboxSeqRef.current,
+              roomId,
+              item,
+              optimistic: true,
+              startedAt: Date.now(),
+            });
+            setScreensaverActive(false);
+            setCdDeckOpen(true);
+            refreshSonos();
+            setTimeout(() => refreshSonos(), 700);
+          }}
+          onJukeboxUpdated={setJukeboxItems}
+          onRefreshBootstrap={refreshBootstrap}
+          onRefreshPhotos={refreshPhotos}
+          onOpenScreensaver={() => setScreensaverActive(true)}
+          onToast={showToast}
+          onError={showError}
+        />
+      )}
 
       <OnboardingWizard
         open={onboardingOpen && isParent}

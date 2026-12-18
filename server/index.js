@@ -27,6 +27,7 @@ import { createDeviceService } from './devices.js';
 import { createDevicesRouter } from './routes/devices.js';
 import { createIntegrationsConfig } from './integrationsConfig.js';
 import { createIntegrationsRouter } from './routes/integrations.js';
+import { createDropRouter } from './routes/drop.js';
 import { createLanOnlyMiddleware } from './security.js';
 
 const envPath = path.join(PROJECT_ROOT, '.env');
@@ -104,6 +105,14 @@ export function createApp({ dbPath, dataDir } = {}) {
     onPrewarmArt: (artProxyUrl, roomId) => amoledRouter.prewarmArt(artProxyUrl, roomId),
   });
   const devicesRouter = createDevicesRouter(deviceService);
+  const dropRouter = createDropRouter({
+    spotifyService,
+    photosService,
+    deviceService,
+    requireAuth: auth.requireAuth,
+    requireParent: auth.requireParent,
+    requireCsrf: auth.requireCsrf,
+  });
   const integrationsRouter = createIntegrationsRouter({
     integrationsConfig,
     sonosService,
@@ -172,7 +181,11 @@ export function createApp({ dbPath, dataDir } = {}) {
   // Bounded JSON parsing (skip 100kb cap on routes that use dedicated larger parsers)
   const standardJsonParser = express.json({ limit: '100kb', strict: true });
   app.use((req, res, next) => {
-    if (req.path === '/api/photos/upload' || req.path === '/api/gemini/voice') {
+    if (
+      req.path === '/api/photos/upload' ||
+      req.path === '/api/gemini/voice' ||
+      req.path === '/api/drop'
+    ) {
       return next();
     }
     return standardJsonParser(req, res, next);
@@ -206,6 +219,16 @@ export function createApp({ dbPath, dataDir } = {}) {
     message: { error: 'Too many invalid companion token attempts' }
   });
 
+  const dropAuthFailLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (_req, res) => res.statusCode !== 401,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many invalid Quick Drop token attempts' }
+  });
+
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 1200,
@@ -230,6 +253,7 @@ export function createApp({ dbPath, dataDir } = {}) {
   app.use('/api/auth/pair', authLimiter);
   app.use('/api/auth/kiosk-code', authLimiter);
   app.use('/api/amoled', amoledAuthFailLimiter);
+  app.use('/api/drop', dropAuthFailLimiter);
 
   // Attach verified session to req.session
   app.use('/api', auth.attachSession);
@@ -250,9 +274,14 @@ export function createApp({ dbPath, dataDir } = {}) {
     '/api/auth',
     auth.createAuthRouter({
       getActiveJukebox: () => jukeboxRouter.getActiveSession(),
+      getJukeboxVersion: () => jukeboxRouter.getShelfVersion(),
+      getLatestDrop: () => dropRouter.getLatestDrop(),
       deviceService
     })
   );
+
+  // Tap-to-Share / NFC Quick Drop endpoint (token-auth OR session+CSRF)
+  app.use('/api/drop', dropRouter);
 
   // Parent-only Connected Devices management (tablets, phones, AMOLED)
   app.use('/api/devices', auth.requireAuth, auth.requireParent, auth.requireCsrf, devicesRouter);

@@ -392,6 +392,10 @@ export function createAuth(db) {
     const router = express.Router();
     const getActiveJukebox =
       typeof routerOptions.getActiveJukebox === 'function' ? routerOptions.getActiveJukebox : null;
+    const getJukeboxVersion =
+      typeof routerOptions.getJukeboxVersion === 'function' ? routerOptions.getJukeboxVersion : null;
+    const getLatestDrop =
+      typeof routerOptions.getLatestDrop === 'function' ? routerOptions.getLatestDrop : null;
     const deviceService = routerOptions.deviceService || null;
 
     router.get('/status', (req, res) => {
@@ -410,7 +414,9 @@ export function createAuth(db) {
           buildId,
           kioskCommands: { ...kioskCommands },
           device,
-          activeJukebox: getActiveJukebox ? getActiveJukebox() : null
+          activeJukebox: getActiveJukebox ? getActiveJukebox() : null,
+          jukeboxVersion: getJukeboxVersion ? getJukeboxVersion() : 1,
+          latestDrop: getLatestDrop ? getLatestDrop() : null
         };
         if (req.session.role === 'parent') {
           const row = stmtCountActiveKiosks.get(Date.now());
