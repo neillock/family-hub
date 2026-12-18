@@ -55,14 +55,17 @@ static const char *TAG = "jukebox";
 
 #define CD_ART_SIZE          256   /* 256x256 power-of-2 RGB565 source from Pi (131 KB) */
 #define CD_ART_BYTES         (CD_ART_SIZE * CD_ART_SIZE * 2)
-#define CD_OUT_SIZE          384   /* 1:1 pre-rotated bilinear CD canvas (295 KB x 2 in PSRAM) */
+#define CD_OUT_SIZE          384   /* 1:1 pre-rotated bilinear CD canvas (295 KB x 3 triple-buffered in PSRAM) */
 #define CD_OUT_BYTES         (CD_OUT_SIZE * CD_OUT_SIZE * 2)
 #define CD_SCALE_PAUSED      180   /* ~270px disc when paused/idle */
 #define CD_SCALE_PLAYING     256   /* Exact 1:1 (384px) zero-transform blit when playing! */
 #define MAX_ROOMS            12
 #define STATE_JSON_BUF_SIZE  4096
-#define POLL_INTERVAL_MS     1200
-#define UI_TICK_MS           16    /* 60 Hz UI tick for smooth frame pacing */
+#define POLL_INTERVAL_MS     1800
+#define UI_TICK_MS           16    /* 60 Hz UI tick */
+#define CD_ROT_BUFFERS       3
+#define CD_FRAME_PERIOD_US   33333LL /* Rock-steady 30.0 FPS lock-step pacing */
+#define CD_SPIN_DEG_PER_SEC  60.0    /* Calm ambient 10.0 RPM (6.0 s/rev) */
 
 typedef struct {
     char id[48];
@@ -129,14 +132,15 @@ static volatile int s_front_buf = 0;
 static volatile bool s_has_valid_art = false;
 static volatile uint32_t s_art_ready_epoch = 0;
 
-/* Double-buffered 1:1 bilinear pre-rotated CD display buffers (384x384 RGB565 in PSRAM)
- * Rendered in parallel on Core 0 so Core 1 does a zero-transform memcpy blit over QSPI! */
-static uint16_t *s_rot_buf[2] = {NULL, NULL};
-static lv_image_dsc_t s_rot_dsc[2];
-static volatile int s_rot_front = 0;
+/* Triple-buffered 1:1 bilinear pre-rotated CD display buffers (384x384 RGB565 in PSRAM)
+ * Lock-free consumer pinning guarantees Core 0 NEVER overwrites a buffer Core 1/LVGL is flushing! */
+static uint16_t *s_rot_buf[CD_ROT_BUFFERS] = {NULL, NULL, NULL};
+static lv_image_dsc_t s_rot_dsc[CD_ROT_BUFFERS];
+static volatile int s_rot_ready = -1;
+static volatile int s_rot_displayed = -1;
 static volatile bool s_rot_has_frame = false;
 static volatile uint32_t s_rot_ready_epoch = 0;
-static volatile int32_t s_rot_rendered_angle = 0;
+static volatile float s_rot_buf_angle[CD_ROT_BUFFERS] = {0.0f, 0.0f, 0.0f};
 static volatile bool s_rot_playing = false;
 static TaskHandle_t s_rot_task = NULL;
 static int16_t s_chord_x0[CD_OUT_SIZE];
@@ -169,7 +173,7 @@ static uint32_t s_ui_rendered_epoch = 0;
 static uint32_t s_ui_rot_epoch = 0;
 static bool s_ui_last_playing = false;
 static bool s_ui_last_hub = false;
-static int32_t s_cd_angle_deg10 = 0;
+static double s_cd_angle_deg = 0.0;
 static int32_t s_pin_last_x[3] = {999, 999, 999};
 static int32_t s_pin_last_y[3] = {999, 999, 999};
 static int32_t s_cd_scale = CD_SCALE_PAUSED;
@@ -956,10 +960,10 @@ static inline uint16_t IRAM_ATTR sample_rgb565_bilinear_256(
 }
 
 static void IRAM_ATTR render_rotated_cd_bilinear(
-    const uint16_t *src, uint16_t *dst, int32_t angle_deg10)
+    const uint16_t *src, uint16_t *dst, float angle_deg)
 {
     /* Clockwise disc rotation -> inverse-map destination (x,y) by -angle */
-    const float rad = -((float)angle_deg10 * 3.14159265f) / 1800.0f;
+    const float rad = -(angle_deg * 3.14159265f) / 180.0f;
     const float scale = 252.0f / (float)CD_OUT_SIZE;
     const float c = cosf(rad) * scale;
     const float s = sinf(rad) * scale;
@@ -1014,12 +1018,14 @@ static void cd_rotator_task(void *arg)
 {
     (void)arg;
     uint32_t last_src_epoch = 0;
-    int64_t last_frame_us = 0;
+    int64_t last_wall_us = 0;
+    int64_t next_deadline_us = 0;
 
     while (true) {
         if ((!s_active && s_rot_has_frame) || display_fast_is_asleep() || !s_has_valid_art ||
-            !s_rot_buf[0] || !s_rot_buf[1] || !s_art_buf[0] || !s_art_buf[1]) {
-            last_frame_us = 0;
+            !s_rot_buf[0] || !s_rot_buf[1] || !s_rot_buf[2] || !s_art_buf[0] || !s_art_buf[1]) {
+            last_wall_us = 0;
+            next_deadline_us = 0;
             vTaskDelay(pdMS_TO_TICKS(40));
             continue;
         }
@@ -1027,36 +1033,60 @@ static void cd_rotator_task(void *arg)
         uint32_t src_ep = s_art_ready_epoch;
         bool need_render = (src_ep != last_src_epoch) || !s_rot_has_frame || s_rot_playing;
         if (!need_render) {
-            last_frame_us = 0;
+            last_wall_us = 0;
+            next_deadline_us = 0;
             vTaskDelay(pdMS_TO_TICKS(25));
             continue;
         }
 
-        int64_t t0 = esp_timer_get_time();
+        int64_t now_us = esp_timer_get_time();
         if (s_rot_playing) {
-            int64_t dt_us = (last_frame_us > 0 && t0 > last_frame_us) ? (t0 - last_frame_us) : 24000LL;
-            if (dt_us > 45000LL) dt_us = 45000LL;
-            /* Calm ambient 10 RPM (600 deg10/sec = 6.0s/rev, ~1.5 deg/frame at ~40 FPS) */
-            int32_t step = (int32_t)((dt_us * 600LL) / 1000000LL);
-            if (step < 4) step = 4;
-            s_cd_angle_deg10 = (s_cd_angle_deg10 + step) % 3600;
+            if (last_wall_us > 0 && now_us > last_wall_us) {
+                int64_t dt_us = now_us - last_wall_us;
+                if (dt_us > 250000LL) dt_us = CD_FRAME_PERIOD_US;
+                s_cd_angle_deg += ((double)dt_us * CD_SPIN_DEG_PER_SEC) / 1000000.0;
+                if (s_cd_angle_deg >= 360.0) s_cd_angle_deg -= 360.0 * (int)(s_cd_angle_deg / 360.0);
+            }
+            last_wall_us = now_us;
+        } else {
+            last_wall_us = 0;
         }
-        last_frame_us = t0;
 
+        /* Lock-free triple-buffer slot selection: never touch displayed or latest ready slot */
+        int disp = s_rot_displayed;
+        int ready = s_rot_ready;
+        int back = 0;
+        for (int i = 0; i < CD_ROT_BUFFERS; i++) {
+            if (i != disp && i != ready) {
+                back = i;
+                break;
+            }
+        }
+
+        float frame_angle = (float)s_cd_angle_deg;
         int src_idx = s_front_buf;
-        int back = 1 - s_rot_front;
         render_rotated_cd_bilinear(
-            (const uint16_t *)s_art_buf[src_idx], s_rot_buf[back], s_cd_angle_deg10);
+            (const uint16_t *)s_art_buf[src_idx], s_rot_buf[back], frame_angle);
 
-        s_rot_front = back;
+        s_rot_buf_angle[back] = frame_angle;
+        __sync_synchronize();
+        s_rot_ready = back;
         s_rot_has_frame = true;
-        s_rot_rendered_angle = s_cd_angle_deg10;
         last_src_epoch = src_ep;
         s_rot_ready_epoch++;
 
-        /* Pace smoothly to ~40 FPS (25 ms/frame) so Core 0 Wi-Fi/TCP always breathes cleanly */
-        int64_t elapsed_ms = (esp_timer_get_time() - t0) / 1000LL;
-        int wait_ms = (elapsed_ms < 22) ? (int)(22 - elapsed_ms) : 2;
+        /* Exact 30.0 FPS wall-clock deadline pacing (leaves ~19 ms/frame for Wi-Fi on Core 0) */
+        if (next_deadline_us == 0) {
+            next_deadline_us = now_us + CD_FRAME_PERIOD_US;
+        } else {
+            next_deadline_us += CD_FRAME_PERIOD_US;
+            int64_t after_us = esp_timer_get_time();
+            if (next_deadline_us < after_us) {
+                next_deadline_us = after_us + 2000LL;
+            }
+        }
+        int64_t rem_us = next_deadline_us - esp_timer_get_time();
+        int wait_ms = (rem_us > 1000LL) ? (int)(rem_us / 1000LL) : 1;
         vTaskDelay(pdMS_TO_TICKS(wait_ms));
     }
 }
@@ -1087,6 +1117,9 @@ static void ensure_backend_initialized(void)
                 memset(s_art_buf[i], 0, CD_ART_BYTES);
             }
         }
+    }
+
+    for (int i = 0; i < CD_ROT_BUFFERS; i++) {
         if (!s_rot_buf[i]) {
             s_rot_buf[i] = heap_caps_malloc(CD_OUT_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
             if (!s_rot_buf[i]) {
@@ -1106,8 +1139,8 @@ static void ensure_backend_initialized(void)
     }
 
     if (!s_worker_started) {
-        xTaskCreatePinnedToCore(jukebox_worker_task, "jukebox_http", 8192, NULL, 4, &s_worker_task, 0);
-        xTaskCreatePinnedToCore(cd_rotator_task, "cd_rotator", 4096, NULL, 3, &s_rot_task, 0);
+        xTaskCreatePinnedToCore(jukebox_worker_task, "jukebox_http", 8192, NULL, 3, &s_worker_task, 0);
+        xTaskCreatePinnedToCore(cd_rotator_task, "cd_rotator", 4096, NULL, 5, &s_rot_task, 0);
         s_worker_started = true;
     }
 }
@@ -1326,25 +1359,29 @@ static void jukebox_ui_tick_cb(lv_timer_t *t)
             if (s_cd_fallback) lv_obj_set_flag(s_cd_fallback, LV_OBJ_FLAG_HIDDEN, false);
         }
     } else if (s_rot_has_frame && rot_ep != s_ui_rot_epoch) {
-        s_ui_rot_epoch = rot_ep;
-        if (s_cd_img) {
-            int front = s_rot_front;
-            lv_image_set_src(s_cd_img, &s_rot_dsc[front]);
-            lv_obj_set_flag(s_cd_img, LV_OBJ_FLAG_HIDDEN, false);
-            lv_obj_invalidate(s_cd_img);
-            if (s_cd_fallback) lv_obj_set_flag(s_cd_fallback, LV_OBJ_FLAG_HIDDEN, true);
-        }
-        /* Keep the 3 locking ball-bearings on the centre spindle locked to the exact frame angle */
-        float base_rad = ((float)s_rot_rendered_angle * 3.14159265f) / 1800.0f;
-        for (int i = 0; i < 3; i++) {
-            if (s_clamp_pins[i]) {
-                float a = base_rad + (float)i * 2.09439510f;
-                int32_t px = (int32_t)lroundf(sinf(a) * 16.0f);
-                int32_t py = (int32_t)lroundf(-cosf(a) * 16.0f);
-                if (px != s_pin_last_x[i] || py != s_pin_last_y[i]) {
-                    s_pin_last_x[i] = px;
-                    s_pin_last_y[i] = py;
-                    lv_obj_align(s_clamp_pins[i], LV_ALIGN_CENTER, px, py);
+        int ready = s_rot_ready;
+        if (ready >= 0 && ready < CD_ROT_BUFFERS) {
+            s_ui_rot_epoch = rot_ep;
+            s_rot_displayed = ready;
+            __sync_synchronize();
+            if (s_cd_img) {
+                lv_image_set_src(s_cd_img, &s_rot_dsc[ready]);
+                lv_obj_set_flag(s_cd_img, LV_OBJ_FLAG_HIDDEN, false);
+                lv_obj_invalidate(s_cd_img);
+                if (s_cd_fallback) lv_obj_set_flag(s_cd_fallback, LV_OBJ_FLAG_HIDDEN, true);
+            }
+            /* Keep the 3 locking ball-bearings on the centre spindle locked to the exact frame angle */
+            float base_rad = (s_rot_buf_angle[ready] * 3.14159265f) / 180.0f;
+            for (int i = 0; i < 3; i++) {
+                if (s_clamp_pins[i]) {
+                    float a = base_rad + (float)i * 2.09439510f;
+                    int32_t px = (int32_t)lroundf(sinf(a) * 16.0f);
+                    int32_t py = (int32_t)lroundf(-cosf(a) * 16.0f);
+                    if (px != s_pin_last_x[i] || py != s_pin_last_y[i]) {
+                        s_pin_last_x[i] = px;
+                        s_pin_last_y[i] = py;
+                        lv_obj_align(s_clamp_pins[i], LV_ALIGN_CENTER, px, py);
+                    }
                 }
             }
         }
@@ -1524,8 +1561,9 @@ void jukebox_app_create(lv_obj_t *parent, void (*on_exit_cb)(void))
     lv_image_set_antialias(s_cd_img, false);
     lv_image_set_scale(s_cd_img, (uint32_t)s_cd_scale);
     lv_obj_set_flag(s_cd_img, LV_OBJ_FLAG_CLICKABLE, false);
-    if (s_has_valid_art && s_rot_has_frame) {
-        lv_image_set_src(s_cd_img, &s_rot_dsc[s_rot_front]);
+    if (s_has_valid_art && s_rot_has_frame && s_rot_ready >= 0 && s_rot_ready < CD_ROT_BUFFERS) {
+        s_rot_displayed = s_rot_ready;
+        lv_image_set_src(s_cd_img, &s_rot_dsc[s_rot_displayed]);
         lv_obj_set_flag(s_cd_fallback, LV_OBJ_FLAG_HIDDEN, true);
     } else {
         lv_obj_set_flag(s_cd_img, LV_OBJ_FLAG_HIDDEN, true);
@@ -1544,7 +1582,7 @@ void jukebox_app_create(lv_obj_t *parent, void (*on_exit_cb)(void))
     lv_obj_set_style_border_color(s_clamp, lv_color_hex(0x475569), 0);
 
     /* 3 locking ball-bearings at 120 deg intervals on the clamp (spin in sync with the CD) */
-    float init_rad = ((float)s_cd_angle_deg10 * 3.14159265f) / 1800.0f;
+    float init_rad = ((float)s_cd_angle_deg * 3.14159265f) / 180.0f;
     for (int i = 0; i < 3; i++) {
         float a = init_rad + (float)i * 2.09439510f;
         int32_t px = (int32_t)lroundf(sinf(a) * 16.0f);
