@@ -362,6 +362,17 @@ export function createJukeboxRouter(db, sonosService, spotifyService, options = 
 
   router.getActiveSession = () => activeSession;
   router.getShelfVersion = () => shelfVersion;
+  router.setActiveRadioSession = (roomId) => {
+    sessionSeq += 1;
+    activeSession = {
+      seq: sessionSeq,
+      roomId: roomId || '',
+      item: null,
+      isRadio: true,
+      startedAt: Date.now(),
+    };
+    return activeSession;
+  };
   router.clearActiveSession = () => {
     activeSession = null;
   };

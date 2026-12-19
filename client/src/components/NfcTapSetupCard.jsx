@@ -135,11 +135,12 @@ export function NfcTapSetupCard({ authRole, onOpenQuickDrop, onToast, onError })
         <p className="desc">Loading Quick Drop settings…</p>
       ) : (
         <>
-          <div className="form-row" style={{ marginTop: 10 }}>
-            <div className="form-field">
-              <label htmlFor="nfc-target-select">Which tablet is this NFC card on?</label>
+          <div className="field-row" style={{ marginTop: 12 }}>
+            <div className="field">
+              <label className="field-label" htmlFor="nfc-target-select">Which tablet is this NFC card on?</label>
               <select
                 id="nfc-target-select"
+                className="select"
                 value={selectedTarget}
                 onChange={(e) => setSelectedTarget(e.target.value)}
               >
@@ -151,11 +152,12 @@ export function NfcTapSetupCard({ authRole, onOpenQuickDrop, onToast, onError })
                 ))}
               </select>
             </div>
-            <div className="form-field">
-              <label htmlFor="nfc-sender-input">Your Sender Label</label>
+            <div className="field">
+              <label className="field-label" htmlFor="nfc-sender-input">Your Sender Label</label>
               <input
                 id="nfc-sender-input"
                 type="text"
+                className="input"
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
                 placeholder="e.g. Alex"
