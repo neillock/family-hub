@@ -14,6 +14,7 @@ import { QrCodeModal } from './components/QrCodeModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { QuickDropModal } from './components/QuickDropModal';
 import { QuickDropOverlay } from './components/QuickDropOverlay';
+import { RobertsRadioView } from './components/RobertsRadioView';
 import { Screensaver } from './components/Screensaver';
 import { SettingsView } from './components/SettingsView';
 import { SmartHomeView } from './components/SmartHomeView';
@@ -48,6 +49,7 @@ const VALID_VIEW_TABS = new Set([
   'sonos',
   'spotify',
   'jukebox',
+  'radio',
   'gemini',
   'settings',
 ]);
@@ -270,9 +272,11 @@ export function App() {
       const status = await api.getAuthStatus(reportedState);
       if (status.buildId) {
         if (buildIdRef.current && buildIdRef.current !== status.buildId) {
-          // New deployment detected on Pi — persist current screen/Jukebox state in URL hash before reloading
+          // New deployment detected on Pi — persist current screen/Jukebox state in URL hash
+          // and navigate with a cache-busting query param so Android WebView never serves stale index.html
           writeViewHash(viewStateRef.current);
-          window.location.reload();
+          const nextUrl = `${window.location.pathname}?_v=${encodeURIComponent(status.buildId)}${window.location.hash}`;
+          window.location.replace(nextUrl);
           return;
         }
         buildIdRef.current = status.buildId;
@@ -289,6 +293,7 @@ export function App() {
             seq: aj.seq,
             roomId: aj.roomId,
             item: aj.item,
+            isRadio: Boolean(aj.isRadio),
             startedAt: Number(aj.startedAt || Date.now()),
           });
           if (status.role === 'kiosk' && !status.device?.paused) {
@@ -343,7 +348,8 @@ export function App() {
         const applyKioskCommandDelta = (cmd, prev) => {
           if (Number(cmd.reloadSeq || 0) > Number(prev.reloadSeq || 0)) {
             writeViewHash(viewStateRef.current);
-            window.location.reload();
+            const nextUrl = `${window.location.pathname}?_v=${Date.now()}${window.location.hash}`;
+            window.location.replace(nextUrl);
             return true;
           }
           if (Number(cmd.nightSeq || 0) > Number(prev.nightSeq || 0)) {
@@ -590,6 +596,15 @@ export function App() {
 
   const isJukeboxPlayingNow = useCallback(() => {
     const rooms = sonosState?.rooms || [];
+    // When sitting on the Radio tab, stay awake whenever ANY speaker is playing radio (or within 25s of tuning)
+    if (activeTab === 'radio' && !cdDeckOpen) {
+      if (jukeboxSession && Date.now() - Number(jukeboxSession.startedAt || 0) < 25000) {
+        return true;
+      }
+      if (rooms.some((r) => isMusicRoomPlaying(r) && Boolean(r.track?.isRadio))) {
+        return true;
+      }
+    }
     if (jukeboxSession) {
       const elapsed = Date.now() - Number(jukeboxSession.startedAt || 0);
       if (elapsed < 20000) return true;
@@ -597,15 +612,15 @@ export function App() {
         const target = rooms.find(
           (r) => r.id === jukeboxSession.roomId || r.coordinatorId === jukeboxSession.roomId
         );
-        return isMusicRoomPlaying(target);
+        if (isMusicRoomPlaying(target)) return true;
       }
     }
     return rooms.some(isMusicRoomPlaying);
-  }, [jukeboxSession, sonosState, isMusicRoomPlaying]);
+  }, [activeTab, cdDeckOpen, jukeboxSession, sonosState, isMusicRoomPlaying]);
 
-  // Keep Jukebox paused timestamp in sync with live Sonos state
+  // Keep Jukebox/Radio paused timestamp in sync with live Sonos state
   useEffect(() => {
-    if (!cdDeckOpen) {
+    if (!cdDeckOpen && activeTab !== 'radio') {
       jukeboxPausedSinceRef.current = null;
       return;
     }
@@ -614,7 +629,7 @@ export function App() {
     } else if (!jukeboxPausedSinceRef.current) {
       jukeboxPausedSinceRef.current = Date.now();
     }
-  }, [cdDeckOpen, isJukeboxPlayingNow]);
+  }, [cdDeckOpen, activeTab, isJukeboxPlayingNow]);
 
   // Load Tapo devices when switching to Lights tab (cached in state, gentle refresh while open)
   useEffect(() => {
@@ -637,7 +652,9 @@ export function App() {
     if (!auth.authenticated) return undefined;
 
     const sonosIntervalMs =
-      activeTab === 'sonos' || activeTab === 'spotify' || cdDeckOpen ? 5000 : 12000;
+      activeTab === 'sonos' || activeTab === 'spotify' || activeTab === 'radio' || cdDeckOpen
+        ? 5000
+        : 12000;
     const sonosTimer = setInterval(() => {
       if (!document.hidden) refreshSonos();
     }, sonosIntervalMs);
@@ -680,6 +697,7 @@ export function App() {
     nightModeStart,
     nightModeEnd,
     nightSleepActive,
+    activeTab,
     isJukeboxPlayingNow,
   };
 
@@ -711,8 +729,8 @@ export function App() {
       wasInNightWindowRef.current = inNightWindow;
 
       if (inNightWindow) {
-        // Only stay awake in Night Window if Jukebox mode is open AND actively playing music
-        if (cur.cdDeckOpen && cur.isJukeboxPlayingNow()) {
+        // Only stay awake in Night Window if Jukebox or Radio is open AND actively playing
+        if ((cur.cdDeckOpen || cur.activeTab === 'radio') && cur.isJukeboxPlayingNow()) {
           if (cur.screensaverActive) setScreensaverActive(false);
           return;
         }
@@ -753,8 +771,8 @@ export function App() {
       const idleMs = Date.now() - lastActivityRef.current;
       const requiredIdleMs = Math.max(60000, cur.screensaverMinutes * 60000);
 
-      // In Jukebox mode: keep Jukebox open ONLY while music is actively playing; if nothing is playing & idle, switch to Photo Screensaver
-      if (cur.cdDeckOpen) {
+      // In Jukebox or Radio mode: stay open while music/radio is actively playing; if idle & silent, switch to Photo Screensaver
+      if (cur.cdDeckOpen || cur.activeTab === 'radio') {
         if (cur.isJukeboxPlayingNow()) {
           jukeboxPausedSinceRef.current = null;
           return;
@@ -1091,6 +1109,54 @@ export function App() {
               onToast={showToast}
               onError={showError}
             />
+          ) : effectiveTab === 'radio' ? (
+            <RobertsRadioView
+              now={now}
+              authRole={auth.role}
+              settings={settings}
+              sonosState={sonosState}
+              activeRoomId={jukeboxSession?.roomId || ''}
+              onSwitchRoom={(nextRoomId) => {
+                lastActivityRef.current = Date.now();
+                setJukeboxSession((prev) => ({
+                  seq: lastJukeboxSeqRef.current,
+                  roomId: nextRoomId,
+                  item: prev?.item || null,
+                  startedAt: Date.now(),
+                }));
+              }}
+              onRadioStarted={(roomId) => {
+                lastActivityRef.current = Date.now();
+                jukeboxPausedSinceRef.current = null;
+                setJukeboxSession({
+                  seq: lastJukeboxSeqRef.current,
+                  roomId,
+                  item: null,
+                  isRadio: true,
+                  startedAt: Date.now(),
+                });
+                manualNightRef.current = false;
+                setNightSleepActive(false);
+                setScreensaverActive(false);
+              }}
+              onOpenFullscreen={(roomId) => {
+                lastActivityRef.current = Date.now();
+                jukeboxPausedSinceRef.current = null;
+                setJukeboxSession({
+                  seq: lastJukeboxSeqRef.current,
+                  roomId: roomId || jukeboxSession?.roomId || '',
+                  item: null,
+                  isRadio: true,
+                  startedAt: Date.now(),
+                });
+                setScreensaverActive(false);
+                setCdDeckOpen(true);
+              }}
+              onRefreshSonos={refreshSonos}
+              onOpenShelf={() => setActiveTab('jukebox')}
+              onToast={showToast}
+              onError={showError}
+            />
           ) : effectiveTab === 'gemini' ? (
             <GeminiView
               onNavigate={(target) => {
@@ -1213,6 +1279,7 @@ export function App() {
       {cdDeckOpen && !nightSleepActive && !devicePaused && (
         <CdPlayerDeck
           now={now}
+          authRole={auth.role}
           settings={settings}
           deviceJukeboxSkin={deviceCfg?.jukeboxSkin || settings?.jukeboxSkin || 'black-frame'}
           sonosState={sonosState}

@@ -6,6 +6,7 @@ import {
   Disc3,
   Lightbulb,
   Music,
+  Radio,
   Settings,
   Sparkles,
   Speaker,
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { id: 'sonos', label: 'Sonos', Icon: Speaker },
   { id: 'spotify', label: 'Spotify', Icon: Music },
   { id: 'jukebox', label: 'Jukebox', Icon: Disc3 },
+  { id: 'radio', label: 'Radio', Icon: Radio },
   { id: 'gemini', label: 'Gemini', Icon: Sparkles },
   { id: 'settings', label: 'Settings', Icon: Settings },
 ];

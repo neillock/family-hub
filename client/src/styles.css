@@ -1952,15 +1952,85 @@ textarea:focus-visible {
 /* ============================================================
  * Settings View
  * ============================================================ */
+.settings-view {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 10px;
+  margin-bottom: 12px;
+  max-width: 100%;
+}
+
+.settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.settings-tab:hover {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.settings-tab.is-active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 18px;
   align-items: start;
+  width: 100%;
+  max-width: 100%;
 }
 
 .settings-card {
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.settings-card .input,
+.settings-card .select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-card code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 
 .settings-card h3 {
@@ -1981,6 +2051,12 @@ textarea:focus-visible {
   gap: 10px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border-soft);
+  min-width: 0;
+}
+
+.member-edit-row > .sonos-pill-text {
+  min-width: 0;
+  flex: 1 1 220px;
 }
 
 .member-edit-row:last-child {
@@ -4521,6 +4597,9 @@ textarea:focus-visible {
 
   .app-main {
     padding: 14px 12px calc(var(--bottombar-h) + 24px);
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   .nav-rail {
@@ -4534,7 +4613,7 @@ textarea:focus-visible {
     padding: 8px 8px;
     flex-direction: row;
     align-items: center;
-    justify-content: space-around;
+    justify-content: flex-start;
     gap: 4px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -4588,11 +4667,71 @@ textarea:focus-visible {
   }
 
   .settings-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .settings-card {
+    padding: 16px 14px;
+  }
+
+  .settings-card .view-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .settings-card .list-add-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-card .btn-row {
+    flex-wrap: wrap;
+  }
+
+  .member-edit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .member-edit-row > .sonos-pill-text {
+    width: 100%;
+    flex: none;
+  }
+
+  .member-edit-row > .btn {
+    align-self: flex-end;
+  }
+
+  .gcal-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gcal-toggle {
+    flex: none;
+    width: 100%;
+  }
+
+  .gcal-member-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .feed-row {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .tablet-status-pill {
+    max-width: 100%;
+    white-space: normal;
+    word-break: break-word;
   }
 
   .field-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .screensaver {
@@ -5195,7 +5334,7 @@ textarea:focus-visible {
   color: #18191d;
   display: flex;
   flex-direction: column;
-  padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: max(10px, env(safe-area-inset-top, 0px)) 20px calc(12px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -5203,8 +5342,9 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .cd-deck-clock {
@@ -5219,6 +5359,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cd-deck-top-btn {
@@ -5239,6 +5380,93 @@ textarea:focus-visible {
   background-color: #ffffff;
 }
 
+.cd-awake-btn.is-home {
+  background-color: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.45);
+  color: #166534;
+}
+
+.cd-awake-btn.is-away {
+  background-color: rgba(217, 119, 6, 0.16);
+  border-color: rgba(217, 119, 6, 0.45);
+  color: #92400e;
+}
+
+.cd-awake-btn.is-pending {
+  background-color: rgba(217, 107, 67, 0.14);
+  border-color: rgba(217, 107, 67, 0.42);
+  color: #9a3412;
+}
+
+.cd-awake-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+}
+
+.cd-away-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px auto 0;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(217, 119, 6, 0.15);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  max-width: 100%;
+  text-align: center;
+}
+
+.cd-https-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: #18191d;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.cd-https-link.is-subtle {
+  background-color: rgba(255, 255, 255, 0.78);
+  color: #18191d;
+  border: 1px solid rgba(24, 25, 29, 0.2);
+}
+
+.cd-deck-overlay.skin-walnut-vinyl .cd-awake-btn.is-home,
+.cd-deck-overlay.skin-retro-hifi .cd-awake-btn.is-home,
+.cd-deck-overlay.skin-marshall-vinyl .cd-awake-btn.is-home,
+.cd-deck-overlay.skin-wallbox-amber .cd-awake-btn.is-home,
+.cd-deck-overlay.skin-wallbox-neon .cd-awake-btn.is-home {
+  background-color: rgba(34, 197, 94, 0.22);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #bbf7d0;
+}
+
+.cd-deck-overlay.skin-walnut-vinyl .cd-awake-btn.is-away,
+.cd-deck-overlay.skin-retro-hifi .cd-awake-btn.is-away,
+.cd-deck-overlay.skin-marshall-vinyl .cd-awake-btn.is-away,
+.cd-deck-overlay.skin-wallbox-amber .cd-awake-btn.is-away,
+.cd-deck-overlay.skin-wallbox-neon .cd-awake-btn.is-away,
+.cd-deck-overlay.skin-walnut-vinyl .cd-away-banner,
+.cd-deck-overlay.skin-retro-hifi .cd-away-banner,
+.cd-deck-overlay.skin-marshall-vinyl .cd-away-banner,
+.cd-deck-overlay.skin-wallbox-amber .cd-away-banner,
+.cd-deck-overlay.skin-wallbox-neon .cd-away-banner {
+  background-color: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+}
+
 .cd-deck-stage {
   flex: 1;
   display: flex;
@@ -5248,7 +5476,7 @@ textarea:focus-visible {
   max-width: 1120px;
   width: 100%;
   margin: auto;
-  padding: clamp(8px, 1.8vh, 22px) 0 clamp(18px, 3vh, 30px);
+  padding: clamp(16px, 2.6vh, 28px) 0 clamp(18px, 3vh, 28px);
 }
 
 /* Deep Matte-Black Shadow-Box Picture Frame (Large Wall-Mounted Gallery Proportions) */
@@ -6192,19 +6420,34 @@ textarea:focus-visible {
 }
 
 @media (max-width: 859px) {
+  .cd-deck-overlay {
+    padding: max(10px, env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cd-deck-top-actions {
+    gap: 6px;
+  }
+
+  .cd-deck-top-btn {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+
   .cd-deck-stage {
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
     text-align: center;
-    padding: clamp(28px, 6vh, 56px) 0 0;
+    padding: clamp(18px, 2.8vh, 28px) 0 10px;
   }
 
   .mf-frame-outer {
-    width: min(84vw, 360px);
-    height: auto;
-    max-width: none;
-    margin-top: 8px;
-    padding: 14px;
+    height: clamp(230px, 36vh, 375px);
+    width: auto;
+    max-width: min(76vw, 310px);
+    margin-top: 0;
+    padding: 12px;
   }
 
   .mf-frame-recess {
@@ -6214,6 +6457,19 @@ textarea:focus-visible {
   .cd-deck-controls-col {
     align-items: center;
     width: 100%;
+    gap: 7px;
+  }
+
+  .cd-deck-title {
+    font-size: clamp(1.22rem, 3.8vw, 1.65rem);
+  }
+
+  .cd-deck-artist {
+    font-size: 0.96rem;
+  }
+
+  .cd-deck-album {
+    font-size: 0.82rem;
   }
 
   .cd-deck-room-pill {
@@ -6226,10 +6482,35 @@ textarea:focus-visible {
 
   .cd-seek-wrap {
     width: 100%;
+    margin-top: 0;
   }
 
   .cd-transport-row {
     justify-content: center;
+  }
+
+  .cd-deck-shelf-section {
+    margin-top: 6px;
+  }
+
+  .cd-deck-shelf-tabs {
+    margin-bottom: 4px;
+  }
+
+  .cd-deck-shelf-scroll {
+    gap: 11px;
+    padding: 6px 6px 5px;
+  }
+
+  .cd-mini-case {
+    flex: 0 0 74px;
+    width: 74px;
+    gap: 4px;
+  }
+
+  .cd-mini-cover {
+    width: 74px;
+    height: 74px;
   }
 
   .cd-shelf-grid {
@@ -7759,6 +8040,36 @@ textarea:focus-visible {
   }
   .dev-card {
     padding: 12px;
+    min-width: 0;
+  }
+  .dev-card-top {
+    flex-wrap: wrap;
+  }
+  .dev-head-right {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .dev-rename-row {
+    width: 100%;
+    max-width: 100%;
+  }
+  .gemini-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nfc-block {
+    padding: 12px;
+  }
+  .nfc-copy-item {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .nfc-copy-item code {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .nfc-recent-row {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }
 
@@ -10266,4 +10577,721 @@ textarea:focus-visible {
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+/* ==========================================================================
+   Roberts Revival Petite — Tactile Retro DAB / Sonos Radio Interface
+   ========================================================================== */
+.roberts-view {
+  min-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px 18px;
+}
+
+.roberts-fullscreen-overlay {
+  background: radial-gradient(circle at 50% 32%, #f7f2ea 0%, #eae2d5 62%, #ddd3c3 100%);
+}
+
+.roberts-stage {
+  width: 100%;
+  max-width: 820px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.roberts-stage.is-fullscreen {
+  padding: clamp(10px, 2.2vh, 24px) 0 8px;
+}
+
+/* Cabinet Colourway Variables (Default: Sunset Orange matching Roberts Revival Petite) */
+.roberts-cabinet-wrap {
+  --rob-body-top: #ff8b5c;
+  --rob-body-mid: #f0602e;
+  --rob-body-bot: #d44419;
+  --rob-foot: #ba3612;
+  --rob-grille-bg: #eb5a29;
+  --rob-grille-hole: #26100a;
+  --rob-ring-top: #ff8152;
+  --rob-ring-bot: #c83d14;
+  --rob-gold-top: #ede0c4;
+  --rob-gold-mid: #ddcba6;
+  --rob-gold-bot: #c5b085;
+  --rob-gold-line: rgba(96, 77, 46, 0.34);
+  --rob-icon-ink: #3b3328;
+
+  width: min(100%, 660px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.roberts-cabinet-wrap.colour-duck-egg {
+  --rob-body-top: #b6d5d8;
+  --rob-body-mid: #8fb8bc;
+  --rob-body-bot: #6d989d;
+  --rob-foot: #537c81;
+  --rob-grille-bg: #88b1b5;
+  --rob-grille-hole: #142224;
+  --rob-ring-top: #aed0d3;
+  --rob-ring-bot: #638e93;
+}
+
+.roberts-cabinet-wrap.colour-midnight-black {
+  --rob-body-top: #383c44;
+  --rob-body-mid: #22252b;
+  --rob-body-bot: #121418;
+  --rob-foot: #090a0c;
+  --rob-grille-bg: #25282f;
+  --rob-grille-hole: #050608;
+  --rob-ring-top: #3e424c;
+  --rob-ring-bot: #111317;
+}
+
+.roberts-cabinet-wrap.colour-cream-gold {
+  --rob-body-top: #fbf6ec;
+  --rob-body-mid: #ede3cf;
+  --rob-body-bot: #d6c8ad;
+  --rob-foot: #b6a687;
+  --rob-grille-bg: #e7dcc6;
+  --rob-grille-hole: #2e261c;
+  --rob-ring-top: #f7f0e2;
+  --rob-ring-bot: #c8b899;
+}
+
+.roberts-cabinet-wrap.colour-berry-red {
+  --rob-body-top: #c2465b;
+  --rob-body-mid: #9c293c;
+  --rob-body-bot: #751828;
+  --rob-foot: #59101d;
+  --rob-grille-bg: #952437;
+  --rob-grille-hole: #1d060a;
+  --rob-ring-top: #bc3e53;
+  --rob-ring-bot: #6c1524;
+}
+
+/* Rounded Leatherette Outer Cabinet */
+.roberts-cabinet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.72 / 1;
+  border-radius: clamp(26px, 5vw, 44px);
+  padding: clamp(16px, 3.2%, 26px);
+  background: linear-gradient(
+    180deg,
+    var(--rob-body-top) 0%,
+    var(--rob-body-mid) 16%,
+    var(--rob-body-mid) 82%,
+    var(--rob-body-bot) 100%
+  );
+  box-shadow:
+    0 28px 54px rgba(34, 24, 16, 0.30),
+    0 10px 22px rgba(34, 24, 16, 0.20),
+    inset 0 3px 5px rgba(255, 255, 255, 0.34),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.24),
+    inset 5px 0 10px rgba(255, 255, 255, 0.12),
+    inset -5px 0 10px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  transition: background 0.3s ease;
+}
+
+/* Subtle pebbled leatherette micro-grain */
+.roberts-leather-grain {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.5) 0.6px, transparent 0.7px),
+    radial-gradient(rgba(0, 0, 0, 0.45) 0.6px, transparent 0.7px);
+  background-size: 5px 5px;
+  background-position: 0 0, 2.5px 2.5px;
+}
+
+/* Inset Black Front Frame dividing Speaker Grille (53%) and OLED + Controls (47%) */
+.roberts-face {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: clamp(14px, 2.6vw, 24px);
+  background: #141211;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 53.5% 46.5%;
+  gap: 4px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+/* LEFT: Perforated Metal Speaker Grille */
+.roberts-grille {
+  position: relative;
+  border-radius: clamp(10px, 2vw, 18px) 4px 4px clamp(10px, 2vw, 18px);
+  background-color: var(--rob-grille-bg);
+  overflow: hidden;
+  box-shadow:
+    inset 0 5px 12px rgba(0, 0, 0, 0.32),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.22);
+}
+
+.roberts-grille-mesh {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 45%),
+    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 45%);
+  background-size: 9px 9px;
+  background-position: 0 0, 4.5px 4.5px;
+  opacity: 0.88;
+}
+
+.roberts-grille-sheen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 32% 24%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  pointer-events: none;
+}
+
+.roberts-cabinet.is-playing .roberts-grille-sheen {
+  animation: robertsAcousticPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes robertsAcousticPulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Classic Angled Chrome Script Badge */
+.roberts-badge {
+  position: absolute;
+  left: 16%;
+  bottom: 8%;
+  width: 66%;
+  transform: rotate(-8deg);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.58));
+}
+
+.roberts-badge-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.roberts-script-text {
+  font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', 'Apple Chancery', Georgia, cursive;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 54px;
+  letter-spacing: -0.02em;
+  stroke: #40362a;
+  stroke-width: 1.6;
+  paint-order: stroke fill;
+}
+
+/* RIGHT COLUMN: Glossy Black OLED (43%) + Brushed Gold Plate (57%) */
+.roberts-right-col {
+  display: grid;
+  grid-template-rows: 43% 57%;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Glossy Obsidian Dot-Matrix OLED Window */
+.roberts-oled {
+  position: relative;
+  border-radius: 4px clamp(10px, 2vw, 18px) 3px 3px;
+  background: linear-gradient(165deg, #101318 0%, #050608 58%, #090b10 100%);
+  padding: clamp(7px, 2.4%, 13px) clamp(9px, 3%, 15px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #e4f1f7;
+  overflow: hidden;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.roberts-oled-glass {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.02) 38%,
+    rgba(255, 255, 255, 0) 44%
+  );
+  pointer-events: none;
+}
+
+.roberts-oled-status {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+  font-size: clamp(0.56rem, 1.35vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(186, 224, 240, 0.86);
+}
+
+.roberts-oled-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.roberts-onair-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: rgba(148, 163, 184, 0.5);
+}
+
+.roberts-onair-dot.is-live {
+  background-color: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.roberts-oled-room {
+  text-align: center;
+  opacity: 0.78;
+}
+
+.roberts-oled-vol {
+  flex-shrink: 0;
+  opacity: 0.82;
+}
+
+.roberts-oled-clock {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+  font-size: clamp(1.45rem, 4.4vw, 2.8rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: #dff2fb;
+  text-shadow: 0 0 12px rgba(147, 213, 245, 0.35);
+}
+
+.roberts-oled-flash {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+}
+
+.roberts-oled-flash-label {
+  font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+  font-size: clamp(0.75rem, 1.8vw, 1rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #bae6fd;
+}
+
+.roberts-oled-volbar {
+  width: 82%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(186, 230, 253, 0.2);
+  overflow: hidden;
+}
+
+.roberts-oled-volbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7dd3fc, #34d399);
+  transition: width 0.15s ease;
+}
+
+.roberts-oled-station-block {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.roberts-oled-station {
+  font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+  font-size: clamp(0.68rem, 1.55vw, 0.88rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0f9ff;
+}
+
+.roberts-oled-meta {
+  font-size: clamp(0.58rem, 1.2vw, 0.72rem);
+  color: rgba(186, 224, 240, 0.76);
+}
+
+/* Bottom-Right Brushed Champagne-Gold 4-Quadrant Control Plate */
+.roberts-controls-plate {
+  position: relative;
+  border-radius: 3px 3px clamp(10px, 2vw, 18px) 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(155deg, var(--rob-gold-top) 0%, var(--rob-gold-mid) 52%, var(--rob-gold-bot) 100%);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.roberts-quad {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--rob-icon-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.roberts-quad:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.roberts-quad:active {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+
+.roberts-q-tl {
+  border-right: 1px solid var(--rob-gold-line);
+  border-bottom: 1px solid var(--rob-gold-line);
+  padding-right: 26%;
+  padding-bottom: 12%;
+}
+
+.roberts-q-tr {
+  border-bottom: 1px solid var(--rob-gold-line);
+  padding-left: 26%;
+  padding-bottom: 12%;
+}
+
+.roberts-q-bl {
+  border-right: 1px solid var(--rob-gold-line);
+  padding-right: 26%;
+  padding-top: 12%;
+}
+
+.roberts-q-br {
+  padding-left: 26%;
+  padding-top: 12%;
+}
+
+/* Iconic Colour-Rimmed Brushed-Brass Centre Rotary Dial */
+.roberts-dial-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 47%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: none;
+  padding: 7%;
+  cursor: pointer;
+  background: linear-gradient(145deg, var(--rob-ring-top) 0%, var(--rob-ring-bot) 100%);
+  box-shadow:
+    0 7px 16px rgba(32, 20, 12, 0.42),
+    0 2px 4px rgba(32, 20, 12, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+
+.roberts-dial-ring:active {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+
+.roberts-dial-cap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 30deg,
+      #c6b491 0deg,
+      #e6d9be 65deg,
+      #a89674 140deg,
+      #d8c8a9 235deg,
+      #b29f7d 310deg,
+      #c6b491 360deg
+    );
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 6px rgba(52, 41, 24, 0.38),
+    0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.roberts-dial-notch {
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  width: 4px;
+  height: 14%;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: rgba(58, 46, 28, 0.48);
+}
+
+/* Two Little Rounded Rubber Feet */
+.roberts-feet {
+  width: 80%;
+  display: flex;
+  justify-content: space-between;
+  margin-top: -5px;
+  pointer-events: none;
+}
+
+.roberts-foot {
+  width: clamp(34px, 7vw, 56px);
+  height: clamp(10px, 1.8vw, 15px);
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(180deg, var(--rob-foot) 0%, rgba(20, 12, 8, 0.85) 100%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.26);
+}
+
+/* Meta Strip: Speaker Switcher + 5 Roberts Colour Swatches */
+.roberts-meta-strip {
+  width: 100%;
+  max-width: 660px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.roberts-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(24, 25, 29, 0.12);
+}
+
+.roberts-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.roberts-swatch:hover {
+  transform: scale(1.12);
+}
+
+.roberts-swatch.is-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #18191d, 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* Preset Stations Strip */
+.roberts-presets-bar {
+  width: 100%;
+  max-width: 680px;
+}
+
+.roberts-presets-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.roberts-preset-wrap {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.roberts-preset-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(24, 25, 29, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  color: #18191d;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 240px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.roberts-preset-pill:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(24, 25, 29, 0.28);
+}
+
+.roberts-preset-pill.is-active {
+  background: #18191d;
+  border-color: #18191d;
+  color: #ffffff;
+}
+
+.roberts-preset-pill.is-add {
+  background: rgba(238, 93, 44, 0.1);
+  border-color: rgba(238, 93, 44, 0.35);
+  color: #c2410c;
+}
+
+.roberts-preset-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a8a29e;
+  flex-shrink: 0;
+}
+
+.roberts-preset-dot.is-live {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+}
+
+.roberts-preset-del {
+  margin-left: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(24, 25, 29, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: #78716c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.roberts-preset-del:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.roberts-preset-loading {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* Radio Search Modal Rows */
+.roberts-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.roberts-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-canvas);
+}
+
+.roberts-search-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.roberts-search-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.roberts-search-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.roberts-search-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .roberts-view {
+    min-height: auto;
+    justify-content: flex-start;
+    padding-top: 10px;
+  }
+
+  .roberts-stage {
+    gap: 14px;
+  }
+
+  .roberts-meta-strip {
+    justify-content: center;
+  }
+
+  .roberts-quad svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .roberts-search-row {
+    flex-wrap: wrap;
+  }
 }
