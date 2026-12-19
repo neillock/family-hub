@@ -698,6 +698,8 @@ export function App() {
     nightModeEnd,
     nightSleepActive,
     activeTab,
+    sonosRooms: sonosState?.rooms || [],
+    isMusicRoomPlaying,
     isJukeboxPlayingNow,
   };
 
@@ -764,6 +766,32 @@ export function App() {
           }
         }
         return;
+      }
+
+      // On Fire tablets sitting on the Radio tab while radio is actively playing,
+      // automatically expand into fullscreen Roberts Revival Petite mode after 2 minutes idle.
+      if (
+        cur.role === 'kiosk' &&
+        cur.activeTab === 'radio' &&
+        !cur.cdDeckOpen &&
+        !cur.nightSleepActive &&
+        !cur.screensaverActive
+      ) {
+        const playingRadioRoom = (cur.sonosRooms || []).find(
+          (r) => cur.isMusicRoomPlaying(r) && Boolean(r.track?.isRadio)
+        );
+        if (playingRadioRoom && Date.now() - lastActivityRef.current >= 2 * 60 * 1000) {
+          jukeboxPausedSinceRef.current = null;
+          setJukeboxSession({
+            seq: lastJukeboxSeqRef.current,
+            roomId: playingRadioRoom.coordinatorId || playingRadioRoom.id,
+            item: null,
+            isRadio: true,
+            startedAt: Date.now(),
+          });
+          setCdDeckOpen(true);
+          return;
+        }
       }
 
       if (cur.nightSleepActive || cur.screensaverActive || cur.screensaverMinutes <= 0) return;
