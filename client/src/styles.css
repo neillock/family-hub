@@ -10626,6 +10626,7 @@ textarea:focus-visible {
   --rob-icon-ink: #3b3328;
 
   width: min(100%, 660px);
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -10675,13 +10676,15 @@ textarea:focus-visible {
   --rob-ring-bot: #6c1524;
 }
 
-/* Rounded Leatherette Outer Cabinet */
+/* Rounded Leatherette Outer Cabinet (proportionally locked to cabinet width via cqw) */
 .roberts-cabinet {
   position: relative;
   width: 100%;
   aspect-ratio: 1.72 / 1;
-  border-radius: clamp(26px, 5vw, 44px);
-  padding: clamp(16px, 3.2%, 26px);
+  height: 58.14cqw;
+  border-radius: 7.4cqw;
+  padding: 4.1cqw;
+  box-sizing: border-box;
   background: linear-gradient(
     180deg,
     var(--rob-body-top) 0%,
@@ -10690,8 +10693,8 @@ textarea:focus-visible {
     var(--rob-body-bot) 100%
   );
   box-shadow:
-    0 28px 54px rgba(34, 24, 16, 0.30),
-    0 10px 22px rgba(34, 24, 16, 0.20),
+    0 24px 48px rgba(34, 24, 16, 0.28),
+    0 8px 18px rgba(34, 24, 16, 0.18),
     inset 0 3px 5px rgba(255, 255, 255, 0.34),
     inset 0 -6px 10px rgba(0, 0, 0, 0.24),
     inset 5px 0 10px rgba(255, 255, 255, 0.12),
@@ -10706,7 +10709,7 @@ textarea:focus-visible {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  opacity: 0.16;
+  opacity: 0.15;
   background-image:
     radial-gradient(rgba(255, 255, 255, 0.5) 0.6px, transparent 0.7px),
     radial-gradient(rgba(0, 0, 0, 0.45) 0.6px, transparent 0.7px);
@@ -10714,18 +10717,20 @@ textarea:focus-visible {
   background-position: 0 0, 2.5px 2.5px;
 }
 
-/* Inset Black Front Frame dividing Speaker Grille (53%) and OLED + Controls (47%) */
+/* Inset Black Front Frame dividing Speaker Grille (53.5%) and OLED + Controls (46.5%) */
 .roberts-face {
   position: relative;
   z-index: 1;
   width: 100%;
   height: 100%;
-  border-radius: clamp(14px, 2.6vw, 24px);
+  box-sizing: border-box;
+  border-radius: 3.4cqw;
   background: #141211;
-  padding: 4px;
+  padding: 0.65cqw;
   display: grid;
-  grid-template-columns: 53.5% 46.5%;
-  gap: 4px;
+  grid-template-columns: 53.5% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.65cqw;
   box-shadow:
     inset 0 2px 6px rgba(0, 0, 0, 0.65),
     0 1px 0 rgba(255, 255, 255, 0.22);
@@ -10735,7 +10740,9 @@ textarea:focus-visible {
 /* LEFT: Perforated Metal Speaker Grille */
 .roberts-grille {
   position: relative;
-  border-radius: clamp(10px, 2vw, 18px) 4px 4px clamp(10px, 2vw, 18px);
+  min-width: 0;
+  min-height: 0;
+  border-radius: 2.8cqw 0.6cqw 0.6cqw 2.8cqw;
   background-color: var(--rob-grille-bg);
   overflow: hidden;
   box-shadow:
@@ -10747,10 +10754,10 @@ textarea:focus-visible {
   position: absolute;
   inset: 0;
   background-image:
-    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 45%),
-    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 45%);
-  background-size: 9px 9px;
-  background-position: 0 0, 4.5px 4.5px;
+    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 46%),
+    radial-gradient(circle, var(--rob-grille-hole) 38%, transparent 46%);
+  background-size: 1.55cqw 1.55cqw;
+  background-position: 0 0, 0.775cqw 0.775cqw;
   opacity: 0.88;
 }
 
@@ -10786,7 +10793,7 @@ textarea:focus-visible {
   width: 66%;
   transform: rotate(-8deg);
   pointer-events: none;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.58));
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.58));
 }
 
 .roberts-badge-svg {
@@ -10809,18 +10816,22 @@ textarea:focus-visible {
 /* RIGHT COLUMN: Glossy Black OLED (43%) + Brushed Gold Plate (57%) */
 .roberts-right-col {
   display: grid;
-  grid-template-rows: 43% 57%;
-  gap: 4px;
+  grid-template-rows: minmax(0, 43fr) minmax(0, 57fr);
+  gap: 0.65cqw;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* Glossy Obsidian Dot-Matrix OLED Window */
 .roberts-oled {
   position: relative;
-  border-radius: 4px clamp(10px, 2vw, 18px) 3px 3px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0.6cqw 2.8cqw 0.5cqw 0.5cqw;
   background: linear-gradient(165deg, #101318 0%, #050608 58%, #090b10 100%);
-  padding: clamp(7px, 2.4%, 13px) clamp(9px, 3%, 15px);
+  padding: 1.5cqw 2.1cqw;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -10847,31 +10858,32 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 1cqw;
   font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
-  font-size: clamp(0.56rem, 1.35vw, 0.72rem);
+  font-size: 1.75cqw;
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: rgba(186, 224, 240, 0.86);
 }
 
 .roberts-oled-onair {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 0.8cqw;
   flex-shrink: 0;
 }
 
 .roberts-onair-dot {
-  width: 6px;
-  height: 6px;
+  width: 1.1cqw;
+  height: 1.1cqw;
   border-radius: 50%;
   background-color: rgba(148, 163, 184, 0.5);
 }
 
 .roberts-onair-dot.is-live {
   background-color: #34d399;
-  box-shadow: 0 0 8px #34d399;
+  box-shadow: 0 0 6px #34d399;
 }
 
 .roberts-oled-room {
@@ -10889,13 +10901,13 @@ textarea:focus-visible {
   z-index: 1;
   text-align: center;
   font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
-  font-size: clamp(1.45rem, 4.4vw, 2.8rem);
+  font-size: 7.4cqw;
   font-weight: 300;
-  line-height: 1;
-  letter-spacing: 0.08em;
+  line-height: 0.95;
+  letter-spacing: 0.07em;
   font-variant-numeric: tabular-nums;
   color: #dff2fb;
-  text-shadow: 0 0 12px rgba(147, 213, 245, 0.35);
+  text-shadow: 0 0 10px rgba(147, 213, 245, 0.35);
 }
 
 .roberts-oled-flash {
@@ -10904,21 +10916,21 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
+  gap: 1cqw;
+  padding: 0 1cqw;
 }
 
 .roberts-oled-flash-label {
   font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
-  font-size: clamp(0.75rem, 1.8vw, 1rem);
+  font-size: 2.3cqw;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: #bae6fd;
 }
 
 .roberts-oled-volbar {
   width: 82%;
-  height: 6px;
+  height: 1cqw;
   border-radius: 999px;
   background: rgba(186, 230, 253, 0.2);
   overflow: hidden;
@@ -10937,27 +10949,31 @@ textarea:focus-visible {
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0.3cqw;
 }
 
 .roberts-oled-station {
   font-family: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
-  font-size: clamp(0.68rem, 1.55vw, 0.88rem);
+  font-size: 2.25cqw;
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #f0f9ff;
 }
 
 .roberts-oled-meta {
-  font-size: clamp(0.58rem, 1.2vw, 0.72rem);
+  font-size: 1.75cqw;
+  line-height: 1.1;
   color: rgba(186, 224, 240, 0.76);
 }
 
 /* Bottom-Right Brushed Champagne-Gold 4-Quadrant Control Plate */
 .roberts-controls-plate {
   position: relative;
-  border-radius: 3px 3px clamp(10px, 2vw, 18px) 4px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0.5cqw 0.5cqw 2.8cqw 0.6cqw;
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
@@ -10984,7 +11000,15 @@ textarea:focus-visible {
   justify-content: center;
   cursor: pointer;
   padding: 0;
+  min-width: 0;
+  min-height: 0;
   transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.roberts-quad svg {
+  width: 3.6cqw;
+  height: 3.6cqw;
+  flex-shrink: 0;
 }
 
 .roberts-quad:hover {
@@ -10998,42 +11022,43 @@ textarea:focus-visible {
 .roberts-q-tl {
   border-right: 1px solid var(--rob-gold-line);
   border-bottom: 1px solid var(--rob-gold-line);
-  padding-right: 26%;
-  padding-bottom: 12%;
+  padding-right: 34%;
+  padding-bottom: 8%;
 }
 
 .roberts-q-tr {
   border-bottom: 1px solid var(--rob-gold-line);
-  padding-left: 26%;
-  padding-bottom: 12%;
+  padding-left: 34%;
+  padding-bottom: 8%;
 }
 
 .roberts-q-bl {
   border-right: 1px solid var(--rob-gold-line);
-  padding-right: 26%;
-  padding-top: 12%;
+  padding-right: 34%;
+  padding-top: 8%;
 }
 
 .roberts-q-br {
-  padding-left: 26%;
-  padding-top: 12%;
+  padding-left: 34%;
+  padding-top: 8%;
 }
 
-/* Iconic Colour-Rimmed Brushed-Brass Centre Rotary Dial */
+/* Iconic Colour-Rimmed Brushed-Brass Centre Rotary Dial (explicit equal cqw circle!) */
 .roberts-dial-ring {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 47%;
-  aspect-ratio: 1 / 1;
+  width: 19.2cqw;
+  height: 19.2cqw;
+  box-sizing: border-box;
   border-radius: 50%;
   border: none;
-  padding: 7%;
+  padding: 1.55cqw;
   cursor: pointer;
   background: linear-gradient(145deg, var(--rob-ring-top) 0%, var(--rob-ring-bot) 100%);
   box-shadow:
-    0 7px 16px rgba(32, 20, 12, 0.42),
+    0 5px 14px rgba(32, 20, 12, 0.42),
     0 2px 4px rgba(32, 20, 12, 0.28),
     inset 0 2px 3px rgba(255, 255, 255, 0.35),
     inset 0 -2px 4px rgba(0, 0, 0, 0.28);
@@ -11071,30 +11096,30 @@ textarea:focus-visible {
 
 .roberts-dial-notch {
   position: absolute;
-  top: 9%;
+  top: 10%;
   left: 50%;
-  width: 4px;
-  height: 14%;
-  margin-left: -2px;
-  border-radius: 2px;
+  width: 0.65cqw;
+  height: 15%;
+  transform: translateX(-50%);
+  border-radius: 999px;
   background: rgba(58, 46, 28, 0.48);
 }
 
 /* Two Little Rounded Rubber Feet */
 .roberts-feet {
-  width: 80%;
+  width: 78%;
   display: flex;
   justify-content: space-between;
-  margin-top: -5px;
+  margin-top: -0.5cqw;
   pointer-events: none;
 }
 
 .roberts-foot {
-  width: clamp(34px, 7vw, 56px);
-  height: clamp(10px, 1.8vw, 15px);
+  width: 8.6cqw;
+  height: 2.3cqw;
   border-radius: 0 0 999px 999px;
   background: linear-gradient(180deg, var(--rob-foot) 0%, rgba(20, 12, 8, 0.85) 100%);
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.26);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.24);
 }
 
 /* Meta Strip: Speaker Switcher + 5 Roberts Colour Swatches */
@@ -11284,11 +11309,6 @@ textarea:focus-visible {
 
   .roberts-meta-strip {
     justify-content: center;
-  }
-
-  .roberts-quad svg {
-    width: 17px;
-    height: 17px;
   }
 
   .roberts-search-row {
