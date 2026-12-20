@@ -22,6 +22,7 @@ import { createGoogleCalendarRouter } from './routes/googleCalendar.js';
 import { createGeminiService } from './gemini.js';
 import { createGeminiRouter } from './routes/gemini.js';
 import { createJukeboxRouter } from './routes/jukebox.js';
+import { createRadioRouter } from './routes/radio.js';
 import { createAmoledRouter } from './routes/amoled.js';
 import { createDeviceService } from './devices.js';
 import { createDevicesRouter } from './routes/devices.js';
@@ -103,6 +104,9 @@ export function createApp({ dbPath, dataDir } = {}) {
     requireParent: auth.requireParent,
     deviceService,
     onPrewarmArt: (artProxyUrl, roomId) => amoledRouter.prewarmArt(artProxyUrl, roomId),
+  });
+  const radioRouter = createRadioRouter(db, sonosService, {
+    onRadioStarted: ({ roomId }) => jukeboxRouter.setActiveRadioSession(roomId),
   });
   const devicesRouter = createDevicesRouter(deviceService);
   const dropRouter = createDropRouter({
@@ -310,6 +314,7 @@ export function createApp({ dbPath, dataDir } = {}) {
   app.use('/api/google', auth.requireAuth, auth.requireCsrf, googleCalendarRouter);
   app.use('/api/gemini', auth.requireAuth, auth.requireCsrf, geminiRouter);
   app.use('/api/jukebox', auth.requireAuth, auth.requireCsrf, jukeboxRouter);
+  app.use('/api/radio', auth.requireAuth, auth.requireCsrf, radioRouter);
   app.use('/api/amoled', amoledRouter);
 
   // Explicit 404 for unknown API paths
@@ -318,6 +323,8 @@ export function createApp({ dbPath, dataDir } = {}) {
   });
 
   // Serve built Vite static frontend when present
+  // CRITICAL: index.html MUST never be cached (maxAge: 0 / no-store), otherwise
+  // Fire tablet WebViews reload stale index.html pointing at deleted hashed JS/CSS chunks!
   const distDir = path.join(PROJECT_ROOT, 'dist');
   const indexHtml = path.join(distDir, 'index.html');
   app.use((req, res, next) => {
@@ -327,12 +334,30 @@ export function createApp({ dbPath, dataDir } = {}) {
     return express.static(distDir, {
       dotfiles: 'ignore',
       index: 'index.html',
-      maxAge: '1h'
+      maxAge: '1h',
+      setHeaders: (resObj, filePath) => {
+        if (filePath.endsWith('index.html') || filePath.endsWith('manifest.json')) {
+          resObj.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          resObj.setHeader('Pragma', 'no-cache');
+          resObj.setHeader('Expires', '0');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          resObj.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        }
+      }
     })(req, res, next);
   });
 
   app.use((req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api/') && fs.existsSync(indexHtml)) {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api/') &&
+      !req.path.startsWith('/assets/') &&
+      !/\.[a-z0-9]{1,8}$/i.test(req.path) &&
+      fs.existsSync(indexHtml)
+    ) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       return res.sendFile(indexHtml);
     }
     return next();

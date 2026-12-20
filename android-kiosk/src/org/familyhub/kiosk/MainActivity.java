@@ -1,6 +1,5 @@
 package org.familyhub.kiosk;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -10,7 +9,6 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -27,6 +25,7 @@ import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -49,14 +48,13 @@ public class MainActivity extends Activity {
     private static final String KEY_NIGHT_START = "night_start";
     private static final String KEY_NIGHT_END = "night_end";
 
-    private static final int REQ_RECORD_AUDIO = 1001;
     private static final int WAKE_ALARM_REQUEST_CODE = 2001;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
+    private FrameLayout rootLayout;
     private WebView webView;
     private TextView offlineBanner;
-    private PermissionRequest pendingMicRequest;
 
     private boolean isNightSleeping = false;
     private int cornerTapCount = 0;
@@ -80,13 +78,13 @@ public class MainActivity extends Activity {
         applyDayScreenFlags();
         applyImmersiveMode();
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0E1014"));
+        rootLayout = new FrameLayout(this);
+        rootLayout.setBackgroundColor(Color.parseColor("#0E1014"));
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0E1014"));
         configureWebView(webView);
-        root.addView(
+        rootLayout.addView(
             webView,
             new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -102,7 +100,7 @@ public class MainActivity extends Activity {
         offlineBanner.setBackgroundColor(Color.parseColor("#E60E1014"));
         offlineBanner.setVisibility(View.GONE);
         offlineBanner.setOnClickListener(v -> openKioskSettingsDialog());
-        root.addView(
+        rootLayout.addView(
             offlineBanner,
             new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -110,9 +108,8 @@ public class MainActivity extends Activity {
             )
         );
 
-        setContentView(root);
+        setContentView(rootLayout);
 
-        ensureMicPermission();
         restoreScheduledWakeAlarm();
         webView.loadUrl(getHubUrl());
 
@@ -133,6 +130,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        configureLockscreenWake();
+        reapplyCurrentScreenFlags();
         applyImmersiveMode();
         if (webView != null) {
             webView.onResume();
@@ -152,6 +151,7 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            reapplyCurrentScreenFlags();
             applyImmersiveMode();
         }
     }
@@ -199,34 +199,28 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_RECORD_AUDIO && pendingMicRequest != null) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) {
-                pendingMicRequest.grant(pendingMicRequest.getResources());
-            } else {
-                pendingMicRequest.deny();
-            }
-            pendingMicRequest = null;
-        }
-    }
-
     private void configureLockscreenWake() {
+        // Show kiosk directly over the lockscreen & turn screen on without triggering the PIN prompt
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
             KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null) {
+            if (km != null && !km.isKeyguardSecure()) {
                 km.requestDismissKeyguard(this, null);
             }
         } else {
             getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                     | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                    | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
             );
+        }
+    }
+
+    private void reapplyCurrentScreenFlags() {
+        if (isNightSleeping) {
+            applyNightSleepFlags();
+        } else {
+            applyDayScreenFlags();
         }
     }
 
@@ -273,10 +267,28 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void ensureMicPermission() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+    private void recreateWebViewAfterCrash() {
+        if (rootLayout == null) return;
+        if (webView != null) {
+            try {
+                rootLayout.removeView(webView);
+                webView.destroy();
+            } catch (Exception ignored) {
+            }
+            webView = null;
         }
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0E1014"));
+        configureWebView(webView);
+        rootLayout.addView(
+            webView,
+            0,
+            new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        );
+        webView.loadUrl(getHubUrl());
     }
 
     private String getDefaultHubUrl() {
@@ -386,35 +398,19 @@ public class MainActivity extends Activity {
                     handler.cancel();
                 }
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Recover cleanly if a low-RAM tablet kills the WebView renderer process
+                mainHandler.post(() -> recreateWebViewAfterCrash());
+                return true;
+            }
         });
 
         wv.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                mainHandler.post(() -> {
-                    Uri origin = request.getOrigin();
-                    String host = origin != null ? origin.getHost() : null;
-                    if (!isTrustedLocalHost(host)) {
-                        request.deny();
-                        return;
-                    }
-                    boolean wantsAudio = false;
-                    for (String res : request.getResources()) {
-                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                            wantsAudio = true;
-                        }
-                    }
-                    if (!wantsAudio) {
-                        request.deny();
-                        return;
-                    }
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-                    } else {
-                        pendingMicRequest = request;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
-                    }
-                });
+                mainHandler.post(request::deny);
             }
         });
     }
@@ -554,7 +550,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.0.0";
+            return "1.1.0";
         }
 
         @JavascriptInterface

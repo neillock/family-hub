@@ -224,6 +224,17 @@ export function initDatabase(dbPath = path.join(DATA_DIR, 'family-hub.db')) {
       UNIQUE(uri, member_id)
     );
 
+    CREATE TABLE IF NOT EXISTS radio_presets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      subtitle TEXT NOT NULL DEFAULT '',
+      stream_url TEXT NOT NULL DEFAULT '',
+      tunein_id TEXT NOT NULL DEFAULT '',
+      art_url TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS hub_devices (
       id TEXT PRIMARY KEY,
       device_type TEXT NOT NULL CHECK (device_type IN ('fire_tablet', 'amoled', 'phone', 'desktop')),
@@ -386,6 +397,34 @@ function migrateEventsForGoogle(db) {
     ).run('spotifyTabMigrated', '1');
   }
 
+  // One-time migration: auto-enable the new Roberts Radio tab right after Jukebox
+  const radioMigratedRow = db
+    .prepare("SELECT value FROM settings WHERE key = 'radioTabMigrated'")
+    .get();
+  if (!radioMigratedRow) {
+    const visRow = db.prepare("SELECT value FROM settings WHERE key = 'visibleTabs'").get();
+    if (visRow && typeof visRow.value === 'string' && visRow.value.trim()) {
+      const parts = visRow.value
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (!parts.includes('radio')) {
+        const jbIdx = parts.indexOf('jukebox');
+        if (jbIdx >= 0) {
+          parts.splice(jbIdx + 1, 0, 'radio');
+        } else {
+          parts.push('radio');
+        }
+        db.prepare(
+          'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        ).run('visibleTabs', parts.join(','));
+      }
+    }
+    db.prepare(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+    ).run('radioTabMigrated', '1');
+  }
+
   // Ensure hub_devices has per-device jukebox_skin column on existing databases
   const devCols = new Set(db.prepare('PRAGMA table_info(hub_devices)').all().map((c) => c.name));
   if (!devCols.has('jukebox_skin')) {
@@ -545,7 +584,7 @@ function seedDefaults(db) {
   });
 }
 
-export const ALL_HUB_SECTIONS = ['today', 'calendar', 'chores', 'meals', 'home', 'sonos', 'spotify', 'jukebox', 'gemini'];
+export const ALL_HUB_SECTIONS = ['today', 'calendar', 'chores', 'meals', 'home', 'sonos', 'spotify', 'jukebox', 'radio', 'gemini'];
 export const JUKEBOX_SKINS = [
   'black-frame',
   'white-frame',
@@ -554,6 +593,7 @@ export const JUKEBOX_SKINS = [
   'marshall-vinyl',
   'wallbox-amber',
   'wallbox-neon',
+  'ipod-classic',
 ];
 
 export function parseVisibleTabs(raw) {

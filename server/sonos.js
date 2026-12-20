@@ -1302,11 +1302,29 @@ export class SonosService {
     const duration = hasRealDuration ? durationRaw : '';
     const position = hasRealDuration ? positionRaw : '';
     const usingQueue = mediaUri.startsWith('x-rincon-queue:');
+    const combinedRadioUri = `${mediaUri || ''} ${trackUri || ''}`.toLowerCase();
+    const isRadio =
+      !usingQueue &&
+      (source === 'Radio' ||
+        source === 'BBC Sounds' ||
+        combinedRadioUri.includes('x-sonosapi-stream:') ||
+        combinedRadioUri.includes('x-sonosapi-radio:') ||
+        combinedRadioUri.includes('x-rincon-mp3radio:') ||
+        combinedRadioUri.includes('hls-radio:'));
+    const stationName = isRadio
+      ? (mediaTitle && !looksLikeRawStreamFilename(mediaTitle)
+          ? mediaTitle
+          : !looksLikeRawStreamFilename(title)
+            ? title
+            : album || 'Radio')
+      : '';
     const isLiveStream =
       !usingQueue &&
       (source === 'Radio' ||
+        source === 'BBC Sounds' ||
         source === 'TV' ||
         source === 'Line-In' ||
+        isRadio ||
         (!hasRealDuration && Boolean(mediaUri)));
 
     let spotifyUri = null;
@@ -1342,6 +1360,9 @@ export class SonosService {
         position,
         source,
         spotifyUri,
+        isRadio,
+        stationName,
+        streamUri: isRadio ? mediaUri || trackUri || '' : '',
       },
     };
   }
@@ -1967,6 +1988,105 @@ export class SonosService {
     }
 
     return { roomId: room.id, favoriteId: favorite.id, title: favorite.title };
+  }
+
+  async playRadioStream(roomId, { title = 'Live Radio', streamUrl = '', tuneinId = '', artUrl = '' } = {}) {
+    const room = await this._requireRoom(roomId);
+    const cleanTitle = String(title || 'Live Radio').trim().slice(0, 120) || 'Live Radio';
+    const cleanArt =
+      typeof artUrl === 'string' && /^https?:\/\//i.test(artUrl.trim()) ? artUrl.trim().slice(0, 500) : '';
+
+    let sonosUri = '';
+    let itemId = 'R:0/0/0';
+    let descToken = 'SA_RINCON65031_';
+
+    const cleanTuneIn = String(tuneinId || '').trim();
+    if (/^s\d{1,12}$/i.test(cleanTuneIn)) {
+      let sid = '333';
+      let sn = '7';
+      for (const fav of this.favorites || []) {
+        const m = String(fav.uri || '').match(/^x-sonosapi-stream:s\d+\?sid=(\d+)&flags=\d+&sn=(\d+)/i);
+        if (m) {
+          sid = m[1];
+          sn = m[2];
+          break;
+        }
+      }
+      sonosUri = `x-sonosapi-stream:${cleanTuneIn.toLowerCase()}?sid=${sid}&flags=32&sn=${sn}`;
+      itemId = `F00092020${cleanTuneIn.toLowerCase()}`;
+      descToken = sid === '333' ? 'SA_RINCON85255_' : 'SA_RINCON65031_';
+    } else if (typeof streamUrl === 'string' && streamUrl.trim()) {
+      let parsed;
+      try {
+        parsed = new URL(streamUrl.trim());
+      } catch {
+        throw new SonosError('Invalid radio stream URL', 400, 'INVALID_STREAM_URL');
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new SonosError('Radio stream URL must use http or https', 400, 'INVALID_STREAM_URL');
+      }
+      const host = parsed.hostname.toLowerCase();
+      if (
+        !host ||
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^127\./.test(host) ||
+        /^10\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^169\.254\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+        host === '::1' ||
+        host.startsWith('fe80:') ||
+        host.startsWith('fc') ||
+        host.startsWith('fd')
+      ) {
+        throw new SonosError('Private/local stream URLs are not allowed', 400, 'INVALID_STREAM_URL');
+      }
+      const lowerPath = parsed.pathname.toLowerCase();
+      if (lowerPath.endsWith('.m3u8')) {
+        sonosUri = `hls-radio://${parsed.host}${parsed.pathname}${parsed.search}`;
+      } else {
+        sonosUri = `x-rincon-mp3radio://${parsed.host}${parsed.pathname}${parsed.search}`;
+      }
+    } else {
+      throw new SonosError('Either tuneinId or streamUrl is required', 400, 'MISSING_STREAM');
+    }
+
+    const artXml = cleanArt ? `<upnp:albumArtURI>${escapeXml(cleanArt)}</upnp:albumArtURI>` : '';
+    const didl =
+      '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+      'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" ' +
+      'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" ' +
+      'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">' +
+      `<item id="${escapeXml(itemId)}" parentID="R:0/0" restricted="true">` +
+      `<dc:title>${escapeXml(cleanTitle)}</dc:title>` +
+      '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>' +
+      artXml +
+      `<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">${descToken}</desc>` +
+      '</item></DIDL-Lite>';
+
+    const ip = room.coordinatorIp;
+    await soapRequest(
+      ip,
+      '/MediaRenderer/AVTransport/Control',
+      'urn:schemas-upnp-org:service:AVTransport:1',
+      'SetAVTransportURI',
+      {
+        InstanceID: 0,
+        CurrentURI: sonosUri,
+        CurrentURIMetaData: didl,
+      },
+    );
+    await soapRequest(
+      ip,
+      '/MediaRenderer/AVTransport/Control',
+      'urn:schemas-upnp-org:service:AVTransport:1',
+      'Play',
+      { InstanceID: 0, Speed: 1 },
+    );
+
+    return { roomId: room.id, title: cleanTitle, uri: sonosUri };
   }
 
   async deleteFavorite(favoriteId) {

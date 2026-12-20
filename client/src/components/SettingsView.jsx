@@ -4,17 +4,21 @@ import {
   Check,
   ExternalLink,
   Image,
+  Lightbulb,
   LogOut,
   Moon,
+  Plug,
   RefreshCw,
   Save,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Tablet,
   Trash2,
   Unlink,
   Upload,
+  Users,
 } from 'lucide-react';
 import { api } from '../api';
 import { COLOR_PALETTE, isSafePhotoUrl } from '../utils';
@@ -23,6 +27,15 @@ import { TimePickerField } from './DateTimePickers';
 import { ConnectedDevicesCard } from './ConnectedDevicesCard';
 import { IntegrationsSetupCard } from './IntegrationsSetupCard';
 import { NfcTapSetupCard } from './NfcTapSetupCard';
+
+const SETTINGS_CATEGORIES = [
+  { id: 'devices', label: 'Devices', icon: Tablet },
+  { id: 'integrations', label: 'Integrations', icon: Plug },
+  { id: 'display', label: 'Display & Hub', icon: SlidersHorizontal },
+  { id: 'lights', label: 'Lights', icon: Lightbulb },
+  { id: 'family', label: 'Family & Calendar', icon: Users },
+  { id: 'ai', label: 'AI', icon: Sparkles },
+];
 
 const HUB_SECTION_OPTIONS = [
   { id: 'today', label: 'Today', desc: 'Daily agenda view for today at a glance' },
@@ -33,6 +46,7 @@ const HUB_SECTION_OPTIONS = [
   { id: 'sonos', label: 'Sonos Music', desc: 'House speakers, Spotify search & favourites' },
   { id: 'spotify', label: 'Spotify', desc: 'Dedicated Spotify search to play on any Sonos speaker' },
   { id: 'jukebox', label: 'Jukebox', desc: 'Family music shelves & fullscreen wall-mounted Jukebox' },
+  { id: 'radio', label: 'Radio', desc: 'Retro Roberts Revival Petite radio for Sonos Radio & UK stations' },
   { id: 'gemini', label: 'Gemini Assistant', desc: 'AI chat to control calendar, lights & Sonos' },
 ];
 
@@ -79,6 +93,26 @@ export function SettingsView({
   onToast,
   onError,
 }) {
+  // Settings category tab state (persisted in sessionStorage for snappy phone navigation)
+  const [activeCategory, setActiveCategory] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('familyHub.settingsCategory');
+      if (saved && SETTINGS_CATEGORIES.some((c) => c.id === saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'devices';
+  });
+
+  function handleSelectCategory(catId) {
+    setActiveCategory(catId);
+    try {
+      sessionStorage.setItem('familyHub.settingsCategory', catId);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   // Member edits local state
   const [memberDrafts, setMemberDrafts] = useState({});
   const [savingMemberId, setSavingMemberId] = useState(null);
@@ -856,8 +890,8 @@ export function SettingsView({
   const memberMap = new Map((members || []).map((m) => [m.id, m]));
 
   return (
-    <section aria-label="Settings">
-      <div className="view-header">
+    <section aria-label="Settings" className="settings-view">
+      <div className="view-header settings-top-header">
         <div className="view-title-group">
           <h1 className="view-title">Settings</h1>
         </div>
@@ -885,8 +919,29 @@ export function SettingsView({
         )}
       </div>
 
+      <div className="settings-tabs" role="tablist" aria-label="Settings categories">
+        {SETTINGS_CATEGORIES.map((cat) => {
+          const Icon = cat.icon;
+          const isActive = activeCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={isActive ? 'settings-tab is-active' : 'settings-tab'}
+              onClick={() => handleSelectCategory(cat.id)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span>{cat.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="settings-grid">
-        {/* 0. Guided Integrations Setup (Sonos, Spotify, Tapo, Govee, Google, Gemini) */}
+        {activeCategory === 'integrations' && (
+        /* 0. Guided Integrations Setup (Sonos, Spotify, Tapo, Govee, Google, Gemini) */
         <IntegrationsSetupCard
           authRole={authRole}
           onRefreshSonos={onRefreshSonos}
@@ -895,7 +950,10 @@ export function SettingsView({
           onToast={onToast}
           onError={onError}
         />
+        )}
 
+        {activeCategory === 'devices' && (
+          <>
         {/* 1. Connected Devices — Fire Tablets, AMOLED & Admin Sessions */}
         <ConnectedDevicesCard
           authRole={authRole}
@@ -999,7 +1057,11 @@ export function SettingsView({
             </button>
           </form>
         </div>
+          </>
+        )}
 
+        {activeCategory === 'display' && (
+          <>
         {/* 2. Visible Sections (Left Sidebar / Tablet Nav) */}
         <div className="card settings-card">
           <h3>Visible Sections (Sidebar)</h3>
@@ -1034,6 +1096,19 @@ export function SettingsView({
             })}
           </div>
         </div>
+          </>
+        )}
+
+        {activeCategory === 'lights' && (
+          <>
+        {(!tapoState?.devices || tapoState.devices.length === 0) && (
+          <div className="card settings-card settings-card-wide">
+            <h3>Lights &amp; Device Groups</h3>
+            <p className="desc" style={{ marginBottom: 0 }}>
+              No smart plugs or lights discovered yet. Open the <strong>Lights</strong> tab and tap <strong>Scan New</strong> to discover Tapo, Kasa, or Govee LAN devices on your home Wi-Fi.
+            </p>
+          </div>
+        )}
 
         {/* 2a. Custom Device Groups */}
         {tapoState?.devices && tapoState.devices.length > 0 && (
@@ -1233,9 +1308,12 @@ export function SettingsView({
             </div>
           </div>
         )}
+          </>
+        )}
 
-        {/* 2c. Gemini Assistant Usage & Spend Guardrails */}
-        <div className="card settings-card">
+        {activeCategory === 'ai' && (
+        /* 2c. Gemini Assistant Usage & Spend Guardrails */
+        <div className="card settings-card settings-card-wide">
           <div className="tablet-card-head">
             <h3>Gemini Assistant &amp; Spend Cap</h3>
             <span
@@ -1291,7 +1369,10 @@ export function SettingsView({
             </button>
           </form>
         </div>
+        )}
 
+        {activeCategory === 'family' && (
+          <>
         {/* 3. Family Members */}
         <div className="card settings-card">
           <h3>Family Members</h3>
@@ -1636,7 +1717,11 @@ export function SettingsView({
             </button>
           </form>
         </div>
+          </>
+        )}
 
+        {activeCategory === 'display' && (
+          <>
         {/* 4. Hub Preferences (Sonos Spotlight, Weather, Screensaver) */}
         <div className="card settings-card">
           <h3>Hub, Sonos &amp; Weather Preferences</h3>
@@ -1866,6 +1951,8 @@ export function SettingsView({
             })()}
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <ConfirmModal

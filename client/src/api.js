@@ -288,4 +288,11 @@ export const api = {
   getDropTargets: () => request('GET', '/api/drop/targets'),
   getDropConfig: () => request('GET', '/api/drop/config'),
   rotateDropToken: () => request('POST', '/api/drop/rotate-token', {}),
+
+  // Roberts Radio / Sonos Radio
+  getRadioStations: () => request('GET', '/api/radio/stations'),
+  searchRadioStations: (q) => request('GET', `/api/radio/search?q=${encodeURIComponent(q || '')}`),
+  playRadioStation: (payload) => request('POST', '/api/radio/play', payload),
+  addRadioPreset: (payload) => request('POST', '/api/radio/presets', payload),
+  deleteRadioPreset: (id) => request('DELETE', `/api/radio/presets/${encodeURIComponent(id)}`),
 };

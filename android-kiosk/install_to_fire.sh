@@ -64,9 +64,9 @@ echo "Checking connected Fire / Android tablet..."
 echo "Installing FamilyHub.apk..."
 "$ADB_BIN" install -r "$APK"
 
-echo "Granting microphone permission & battery Doze whitelist for reliable morning wake..."
-"$ADB_BIN" shell pm grant "$PKG" android.permission.RECORD_AUDIO || true
+echo "Whitelisting battery Doze & keeping screen awake while plugged in..."
 "$ADB_BIN" shell dumpsys deviceidle whitelist +"$PKG" || true
+"$ADB_BIN" shell settings put global stay_on_while_plugged_in 7 || true
 "$ADB_BIN" shell settings put system screen_off_timeout 300000 || true
 
 echo "Launching Family Hub..."

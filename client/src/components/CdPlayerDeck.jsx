@@ -7,6 +7,7 @@ import {
   Disc3,
   LayoutGrid,
   ListMusic,
+  Lock,
   Music,
   Palette,
   Pause,
@@ -19,14 +20,19 @@ import {
   SkipBack,
   SkipForward,
   Speaker,
+  Sun,
   Volume1,
   Volume2,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { useHomeWifiWakeLock } from '../hooks/useHomeWifiWakeLock';
 import { colorKeyFromHex, formatClock, isSafeLocalArtUrl } from '../utils';
 import { MarshallJukeboxDeck } from './MarshallJukeboxDeck';
 import { Wallbox50Deck } from './Wallbox50Deck';
+import { RobertsRadioView } from './RobertsRadioView';
+import { IpodClassicDeck } from './IpodClassicDeck';
 
 function parseClockSeconds(str) {
   if (!str || typeof str !== 'string') return 0;
@@ -52,16 +58,21 @@ const JUKEBOX_SKIN_OPTIONS = [
   { id: 'marshall-vinyl', label: 'Marshall Vinyl' },
   { id: 'wallbox-amber', label: 'Wallbox 50 · Amber' },
   { id: 'wallbox-neon', label: 'Wallbox 50 · 80s Neon' },
+  { id: 'ipod-classic', label: 'iPod Classic' },
 ];
 
 export function CdPlayerDeck({
   now,
+  authRole,
   settings,
   deviceJukeboxSkin,
   sonosState,
   jukeboxSession,
   items = [],
   members = [],
+  photosState,
+  events = [],
+  weather,
   onSelectCd,
   onSwitchRoom,
   onClose,
@@ -114,6 +125,16 @@ export function CdPlayerDeck({
   const swipeStartRef = useRef(null);
   const swipeMovedRef = useRef(false);
   const lastSwipeAtRef = useRef(0);
+
+  // Home-Wi-Fi-fenced Keep Awake for phone / browser (Fire kiosks already manage their own screen)
+  const isPhoneOrWeb = authRole === 'parent';
+  const {
+    enabled: keepAwakeEnabled,
+    status: wakeStatus,
+    httpsUrl: wakeHttpsUrl,
+    toggle: toggleKeepAwake,
+    resumeFromTap: resumeKeepAwakeFromTap,
+  } = useHomeWifiWakeLock({ active: isPhoneOrWeb });
 
   const clearSkinAutoClose = useCallback(() => {
     if (skinAutoCloseRef.current) {
@@ -354,9 +375,9 @@ export function CdPlayerDeck({
   }
 
   async function handleSwapCd(item, e) {
-    e.stopPropagation();
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     if (switchingCdId || !onSelectCd) return;
-    if (jukeboxSession?.item?.id === item.id) return;
+    if (jukeboxSession?.item?.id === item.id && isPlaying && room?.usingQueue !== false) return;
     const targetRoomId = room?.id || jukeboxSession?.roomId || '';
     const previousTrackKey = `${room?.track?.title || ''}::${room?.track?.artProxyUrl || ''}`;
     setSwitchingCdId(item.id);
@@ -603,6 +624,7 @@ export function CdPlayerDeck({
 
   const isMarshallRework = activeSkin === 'marshall-vinyl';
   const isWallboxRework = activeSkin === 'wallbox-amber' || activeSkin === 'wallbox-neon';
+  const isIpodRework = activeSkin === 'ipod-classic';
 
   function renderSpeakerPopover() {
     if (allSpeakerChoices.length === 0) return null;
@@ -709,6 +731,8 @@ export function CdPlayerDeck({
   }
 
   const reworkProps = {
+    now,
+    settings,
     room,
     roomLabel,
     isPlaying,
@@ -726,12 +750,25 @@ export function CdPlayerDeck({
     draftVolume,
     handleVolumeDelta,
     runTransport,
+    items,
+    members,
+    photosState,
+    events,
+    weather,
     shelfCds,
     shelfFilter,
     setShelfFilter,
     populatedMembers,
     jukeboxSession,
     handleSwapCd,
+    handlePlayQueueTrack,
+    handleToggleShuffle,
+    handleCycleRepeat,
+    handleSelectSkin,
+    skinOptions: JUKEBOX_SKIN_OPTIONS,
+    activeSkin,
+    onSwitchRoom,
+    onRefreshSonos,
     onOpenAddToShelf,
     onOpenShelf,
     allSpeakerChoices,
@@ -746,8 +783,29 @@ export function CdPlayerDeck({
       setNextUpOpen(true);
     },
     onToast,
+    onError,
     renderDesignPicker,
   };
+
+  // Auto-switch to the Roberts Revival Petite Radio deck whenever playing radio or opened from Radio tab!
+  if (!isCdTransitioning && (room?.track?.isRadio || jukeboxSession?.isRadio)) {
+    return (
+      <RobertsRadioView
+        fullscreen
+        now={now}
+        authRole={authRole}
+        settings={settings}
+        sonosState={sonosState}
+        activeRoomId={room?.id || jukeboxSession?.roomId || ''}
+        onSwitchRoom={onSwitchRoom}
+        onRefreshSonos={onRefreshSonos}
+        onOpenShelf={onOpenShelf}
+        onClose={onClose}
+        onToast={onToast}
+        onError={onError}
+      />
+    );
+  }
 
   return (
     <div
@@ -755,11 +813,70 @@ export function CdPlayerDeck({
       role="dialog"
       aria-modal="true"
       aria-label="Wall-mounted Jukebox"
+      onPointerDown={isPhoneOrWeb ? resumeKeepAwakeFromTap : undefined}
     >
       {/* Top minimal gallery bar */}
       <div className="cd-deck-topbar">
         <div className="cd-deck-clock">{timeStr}</div>
         <div className="cd-deck-top-actions">
+          {isPhoneOrWeb && (
+            <button
+              type="button"
+              className={
+                wakeStatus === 'home'
+                  ? 'cd-deck-top-btn cd-awake-btn is-home'
+                  : wakeStatus === 'away'
+                    ? 'cd-deck-top-btn cd-awake-btn is-away'
+                    : wakeStatus === 'needs-tap' || wakeStatus === 'needs-https'
+                      ? 'cd-deck-top-btn cd-awake-btn is-pending'
+                      : 'cd-deck-top-btn cd-awake-btn'
+              }
+              aria-pressed={keepAwakeEnabled && wakeStatus === 'home'}
+              title={
+                wakeStatus === 'home'
+                  ? 'Native iOS Screen Wake Lock active on home Wi-Fi — auto-locks when you leave home'
+                  : wakeStatus === 'away'
+                    ? 'Left home Wi-Fi — wake lock released so your phone can auto-lock'
+                    : wakeStatus === 'needs-https'
+                      ? 'Open via HTTPS (:3443) so iOS allows Screen Wake Lock'
+                      : wakeStatus === 'needs-tap'
+                        ? 'Tap to resume Home Wi-Fi Keep Awake'
+                        : 'Keep phone screen awake while on your home Wi-Fi'
+              }
+              onClick={async () => {
+                const nowOn = await toggleKeepAwake();
+                if (onToast && wakeStatus !== 'needs-https') {
+                  if (nowOn && typeof window !== 'undefined' && !window.isSecureContext) {
+                    onToast('iPhone requires HTTPS (:3443) for Keep Awake — tap the button below');
+                  } else {
+                    onToast(
+                      nowOn
+                        ? 'Keep Awake ON (auto-locks if you leave home Wi-Fi)'
+                        : 'Keep Awake OFF — normal phone auto-lock'
+                    );
+                  }
+                }
+              }}
+            >
+              {wakeStatus === 'away' || wakeStatus === 'needs-https' ? (
+                <Lock size={15} />
+              ) : (
+                <Sun size={15} />
+              )}
+              <span className="cd-awake-label">
+                {wakeStatus === 'home'
+                  ? 'Awake'
+                  : wakeStatus === 'away'
+                    ? 'Away'
+                    : wakeStatus === 'needs-https'
+                      ? 'Use HTTPS'
+                      : wakeStatus === 'needs-tap'
+                        ? 'Tap Awake'
+                        : 'Keep Awake'}
+              </span>
+              {wakeStatus === 'home' && <span className="cd-awake-dot" aria-hidden="true" />}
+            </button>
+          )}
           {room && (
             <button
               type="button"
@@ -793,6 +910,26 @@ export function CdPlayerDeck({
         </div>
       </div>
 
+      {isPhoneOrWeb && wakeStatus === 'away' && (
+        <div className="cd-away-banner" role="status">
+          <WifiOff size={14} />
+          <span>Off home Wi-Fi — wake lock released so your iPhone can auto-lock</span>
+        </div>
+      )}
+
+      {isPhoneOrWeb && wakeStatus === 'needs-https' && wakeHttpsUrl && (
+        <div className="cd-away-banner cd-https-banner" role="status">
+          <Lock size={14} />
+          <span>iOS requires HTTPS to keep the screen awake:</span>
+          <a href={wakeHttpsUrl} className="cd-https-link">
+            Open HTTPS (:3443)
+          </a>
+          <a href="/api/auth/ca-cert" className="cd-https-link is-subtle">
+            Trust Cert
+          </a>
+        </div>
+      )}
+
       {isMarshallRework ? (
         <div
           className="cd-rework-shell"
@@ -813,6 +950,10 @@ export function CdPlayerDeck({
             {...reworkProps}
             variant={activeSkin === 'wallbox-neon' ? 'neon' : 'amber'}
           />
+        </div>
+      ) : isIpodRework ? (
+        <div className="cd-rework-shell cd-ipod-shell">
+          <IpodClassicDeck {...reworkProps} />
         </div>
       ) : (
       <>
