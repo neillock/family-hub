@@ -1314,6 +1314,9 @@ export function App() {
           jukeboxSession={jukeboxSession}
           items={jukeboxItems}
           members={members}
+          photosState={photosState}
+          events={events}
+          weather={weather}
           onRefreshAuthStatus={loadAuthStatus}
           onSelectCd={({ roomId, item, seq, optimistic, confirmed, previousTrackKey }) => {
             if (Number(seq || 0) > lastJukeboxSeqRef.current) {

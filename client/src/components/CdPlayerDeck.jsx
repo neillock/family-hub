@@ -32,6 +32,7 @@ import { colorKeyFromHex, formatClock, isSafeLocalArtUrl } from '../utils';
 import { MarshallJukeboxDeck } from './MarshallJukeboxDeck';
 import { Wallbox50Deck } from './Wallbox50Deck';
 import { RobertsRadioView } from './RobertsRadioView';
+import { IpodClassicDeck } from './IpodClassicDeck';
 
 function parseClockSeconds(str) {
   if (!str || typeof str !== 'string') return 0;
@@ -57,6 +58,7 @@ const JUKEBOX_SKIN_OPTIONS = [
   { id: 'marshall-vinyl', label: 'Marshall Vinyl' },
   { id: 'wallbox-amber', label: 'Wallbox 50 · Amber' },
   { id: 'wallbox-neon', label: 'Wallbox 50 · 80s Neon' },
+  { id: 'ipod-classic', label: 'iPod Classic' },
 ];
 
 export function CdPlayerDeck({
@@ -68,6 +70,9 @@ export function CdPlayerDeck({
   jukeboxSession,
   items = [],
   members = [],
+  photosState,
+  events = [],
+  weather,
   onSelectCd,
   onSwitchRoom,
   onClose,
@@ -370,9 +375,9 @@ export function CdPlayerDeck({
   }
 
   async function handleSwapCd(item, e) {
-    e.stopPropagation();
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     if (switchingCdId || !onSelectCd) return;
-    if (jukeboxSession?.item?.id === item.id) return;
+    if (jukeboxSession?.item?.id === item.id && isPlaying && room?.usingQueue !== false) return;
     const targetRoomId = room?.id || jukeboxSession?.roomId || '';
     const previousTrackKey = `${room?.track?.title || ''}::${room?.track?.artProxyUrl || ''}`;
     setSwitchingCdId(item.id);
@@ -619,6 +624,7 @@ export function CdPlayerDeck({
 
   const isMarshallRework = activeSkin === 'marshall-vinyl';
   const isWallboxRework = activeSkin === 'wallbox-amber' || activeSkin === 'wallbox-neon';
+  const isIpodRework = activeSkin === 'ipod-classic';
 
   function renderSpeakerPopover() {
     if (allSpeakerChoices.length === 0) return null;
@@ -725,6 +731,8 @@ export function CdPlayerDeck({
   }
 
   const reworkProps = {
+    now,
+    settings,
     room,
     roomLabel,
     isPlaying,
@@ -742,12 +750,25 @@ export function CdPlayerDeck({
     draftVolume,
     handleVolumeDelta,
     runTransport,
+    items,
+    members,
+    photosState,
+    events,
+    weather,
     shelfCds,
     shelfFilter,
     setShelfFilter,
     populatedMembers,
     jukeboxSession,
     handleSwapCd,
+    handlePlayQueueTrack,
+    handleToggleShuffle,
+    handleCycleRepeat,
+    handleSelectSkin,
+    skinOptions: JUKEBOX_SKIN_OPTIONS,
+    activeSkin,
+    onSwitchRoom,
+    onRefreshSonos,
     onOpenAddToShelf,
     onOpenShelf,
     allSpeakerChoices,
@@ -762,6 +783,7 @@ export function CdPlayerDeck({
       setNextUpOpen(true);
     },
     onToast,
+    onError,
     renderDesignPicker,
   };
 
@@ -928,6 +950,10 @@ export function CdPlayerDeck({
             {...reworkProps}
             variant={activeSkin === 'wallbox-neon' ? 'neon' : 'amber'}
           />
+        </div>
+      ) : isIpodRework ? (
+        <div className="cd-rework-shell cd-ipod-shell">
+          <IpodClassicDeck {...reworkProps} />
         </div>
       ) : (
       <>

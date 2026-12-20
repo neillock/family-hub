@@ -6652,6 +6652,10 @@ textarea:focus-visible {
   background: linear-gradient(135deg, #1b1033 45%, #ec4899 45%);
 }
 
+.swatch-ipod-classic {
+  background: linear-gradient(135deg, #e2e5e9 50%, #2484ec 50%);
+}
+
 /* ============================================================
  * Jukebox Skin 2: Gallery White Frame (skin-white-frame)
  * ============================================================ */
@@ -11313,5 +11317,862 @@ textarea:focus-visible {
 
   .roberts-search-row {
     flex-wrap: wrap;
+  }
+}
+
+/* ==========================================================================
+   iPod Classic (6th/7th Gen) Jukebox Rework — container-locked cqw geometry
+   ========================================================================== */
+.cd-deck-overlay.skin-ipod-classic {
+  background: radial-gradient(circle at 50% 24%, #f4f5f7 0%, #e4e7ec 55%, #d3d7de 100%);
+  color: #1c1e22;
+}
+
+.cd-ipod-shell {
+  padding: 4px 12px 10px;
+  overflow: visible;
+}
+
+.ipod-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 3.2vh, 32px);
+}
+
+/* Proportion-locked outer wrapper (61.8 : 103.5 authentic iPod Classic ratio) */
+.ipod-body-wrap {
+  --ipod-shell-top: #eceef1;
+  --ipod-shell-mid: #d7dade;
+  --ipod-shell-bot: #bfc3c9;
+  --ipod-shell-edge: rgba(255, 255, 255, 0.85);
+  --ipod-wheel-bg: #fcfcfc;
+  --ipod-wheel-ink: #8e939b;
+  --ipod-center-top: #d9dce0;
+  --ipod-center-bot: #eef0f2;
+
+  width: min(84vw, calc(70vh * 0.60), 372px);
+  container-type: inline-size;
+  flex-shrink: 0;
+}
+
+.ipod-body-wrap.finish-black {
+  --ipod-shell-top: #373a40;
+  --ipod-shell-mid: #23252a;
+  --ipod-shell-bot: #131518;
+  --ipod-shell-edge: rgba(255, 255, 255, 0.16);
+  --ipod-wheel-bg: #1c1e22;
+  --ipod-wheel-ink: #b9bec7;
+  --ipod-center-top: #26292f;
+  --ipod-center-bot: #373b42;
+}
+
+.ipod-body-wrap.finish-u2 {
+  --ipod-shell-top: #26282c;
+  --ipod-shell-mid: #16171a;
+  --ipod-shell-bot: #0b0c0e;
+  --ipod-shell-edge: rgba(255, 255, 255, 0.14);
+  --ipod-wheel-bg: #d9262b;
+  --ipod-wheel-ink: #ffecec;
+  --ipod-center-top: #18191d;
+  --ipod-center-bot: #2b2d33;
+}
+
+.ipod-body {
+  position: relative;
+  width: 100%;
+  height: 166.5cqw;
+  border-radius: 12.5cqw;
+  padding: 6.4cqw 7.2cqw 8.5cqw;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(
+    180deg,
+    var(--ipod-shell-top) 0%,
+    var(--ipod-shell-mid) 46%,
+    var(--ipod-shell-bot) 100%
+  );
+  box-shadow:
+    0 30px 60px rgba(18, 22, 30, 0.34),
+    0 10px 22px rgba(18, 22, 30, 0.2),
+    inset 0 2px 4px var(--ipod-shell-edge),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.22),
+    inset 4px 0 10px rgba(255, 255, 255, 0.25),
+    inset -4px 0 10px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ipod-anodised-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    rgba(0, 0, 0, 0.04) 72%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+}
+
+/* Glossy Black Bezel + Crisp 4:3 Colour LCD */
+.ipod-screen-bezel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-radius: 3.4cqw;
+  padding: 1.8cqw;
+  background: #17181c;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.ipod-lcd {
+  width: 100%;
+  height: 63.5cqw;
+  border-radius: 1.8cqw;
+  background: #ffffff;
+  color: #111317;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* Authentic Aqua Metallic Status Bar */
+.ipod-statusbar {
+  height: 9.2cqw;
+  flex-shrink: 0;
+  padding: 0 2.8cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  background: linear-gradient(180deg, #f8f9fb 0%, #dfe3e8 52%, #c9ced6 100%);
+  border-bottom: 1px solid #9da3ad;
+}
+
+.ipod-status-title {
+  font-size: 4.3cqw;
+  font-weight: 700;
+  color: #111317;
+  letter-spacing: -0.01em;
+}
+
+.ipod-status-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.4cqw;
+  flex-shrink: 0;
+}
+
+.ipod-status-play {
+  font-size: 3.6cqw;
+  line-height: 1;
+  color: #1676e8;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.ipod-status-pause {
+  font-size: 3cqw;
+  line-height: 1;
+  color: #5b626e;
+  letter-spacing: -0.08em;
+}
+
+.ipod-battery {
+  position: relative;
+  width: 7.4cqw;
+  height: 3.8cqw;
+  border-radius: 0.7cqw;
+  border: 1px solid #4c535d;
+  padding: 0.45cqw;
+  background: linear-gradient(180deg, #d7dce2, #ffffff);
+  display: inline-flex;
+  align-items: center;
+}
+
+.ipod-battery::after {
+  content: '';
+  position: absolute;
+  right: -1.1cqw;
+  top: 24%;
+  width: 0.85cqw;
+  height: 52%;
+  border-radius: 0 0.4cqw 0.4cqw 0;
+  background: #4c535d;
+}
+
+.ipod-battery-fill {
+  width: 88%;
+  height: 100%;
+  border-radius: 0.3cqw;
+  background: linear-gradient(180deg, #7cf06e 0%, #37c837 52%, #239d24 100%);
+}
+
+/* LCD Viewport + Authentic Slide Animation */
+.ipod-lcd-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ipod-lcd-body.slide-fwd {
+  animation: ipodSlideFwd 0.18s ease-out;
+}
+
+.ipod-lcd-body.slide-back {
+  animation: ipodSlideBack 0.18s ease-out;
+}
+
+@keyframes ipodSlideFwd {
+  from {
+    transform: translateX(18%);
+    opacity: 0.65;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ipodSlideBack {
+  from {
+    transform: translateX(-18%);
+    opacity: 0.65;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 50/50 Classic Split-Screen Menu */
+.ipod-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 50% 50%;
+}
+
+.ipod-menu-col {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: #ffffff;
+  border-right: 1px solid #d5d9df;
+  display: flex;
+  flex-direction: column;
+}
+
+.ipod-menu-col::-webkit-scrollbar {
+  display: none;
+}
+
+.ipod-row {
+  width: 100%;
+  min-height: 6.75cqw;
+  padding: 0.7cqw 2.2cqw 0.7cqw 2.6cqw;
+  border: none;
+  background: transparent;
+  color: #111317;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2cqw;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ipod-row.is-selected {
+  background: linear-gradient(180deg, #57b3ff 0%, #2484ec 52%, #1469d4 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.ipod-row-label {
+  font-size: 4.1cqw;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ipod-row-tag {
+  font-size: 3.4cqw;
+  font-weight: 600;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.ipod-row.is-selected .ipod-row-tag {
+  opacity: 1;
+}
+
+.ipod-row-chev {
+  width: 4cqw;
+  height: 4cqw;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.ipod-row.is-selected .ipod-row-chev {
+  opacity: 1;
+  color: #ffffff;
+}
+
+.ipod-empty-msg {
+  padding: 8cqw 4cqw;
+  text-align: center;
+  color: #6b7280;
+  font-size: 3.8cqw;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqw;
+}
+
+/* Right Half Dynamic Preview Pane */
+.ipod-preview-col {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(155deg, #1b1e26 0%, #0e1015 100%);
+  box-shadow: inset 4px 0 10px rgba(0, 0, 0, 0.25);
+}
+
+.ipod-preview-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: ipodKenBurns 18s ease-in-out infinite alternate;
+}
+
+@keyframes ipodKenBurns {
+  0% {
+    transform: scale(1.04) translate(0%, 0%);
+  }
+  100% {
+    transform: scale(1.16) translate(-3%, -2%);
+  }
+}
+
+.ipod-preview-card {
+  width: 100%;
+  height: 100%;
+  padding: 4cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  text-align: center;
+  color: #f3f6fa;
+}
+
+.ipod-preview-card.is-radio {
+  background: linear-gradient(155deg, #f0602e 0%, #b83712 100%);
+}
+
+.ipod-preview-card.is-speaker {
+  background: linear-gradient(155deg, #2b5876 0%, #16222a 100%);
+}
+
+.ipod-preview-card.is-clock {
+  background: linear-gradient(155deg, #1e293b 0%, #0f172a 100%);
+}
+
+.ipod-preview-card.is-settings {
+  background: linear-gradient(155deg, #475569 0%, #1e293b 100%);
+}
+
+.ipod-preview-icon {
+  width: 12cqw;
+  height: 12cqw;
+  opacity: 0.9;
+}
+
+.ipod-preview-big {
+  font-size: 9cqw;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ipod-preview-cap {
+  font-size: 4.1cqw;
+  font-weight: 700;
+  max-width: 100%;
+}
+
+.ipod-preview-sub {
+  font-size: 3.2cqw;
+  opacity: 0.82;
+  max-width: 100%;
+}
+
+/* Classic iPod Now Playing Screen */
+.ipod-np {
+  flex: 1;
+  min-height: 0;
+  padding: 3.4cqw 3.8cqw 2.8cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 72%, #e6eaef 100%);
+}
+
+.ipod-np-top {
+  display: grid;
+  grid-template-columns: 36cqw minmax(0, 1fr);
+  gap: 3.4cqw;
+  align-items: center;
+  min-height: 0;
+}
+
+.ipod-np-art-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  perspective: 180px;
+}
+
+.ipod-np-art-frame {
+  width: 31cqw;
+  height: 31cqw;
+  border-radius: 1cqw;
+  overflow: hidden;
+  background: #1c1e24;
+  transform: rotateY(14deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.ipod-np-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ipod-np-art-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(145deg, #334155, #0f172a);
+}
+
+.ipod-np-reflection {
+  width: 31cqw;
+  height: 6.5cqw;
+  margin-top: 0.5cqw;
+  overflow: hidden;
+  transform: rotateY(14deg) scaleY(-1);
+  opacity: 0.25;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent);
+}
+
+.ipod-np-reflection img {
+  width: 100%;
+  height: 31cqw;
+  object-fit: cover;
+}
+
+.ipod-np-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+}
+
+.ipod-np-title {
+  font-size: 4.9cqw;
+  font-weight: 800;
+  color: #111317;
+  line-height: 1.15;
+}
+
+.ipod-np-artist {
+  font-size: 4cqw;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.ipod-np-album {
+  font-size: 3.4cqw;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.ipod-np-badges {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  margin-top: 1cqw;
+  color: #525866;
+}
+
+.ipod-np-counter {
+  font-size: 3.1cqw;
+  font-weight: 700;
+}
+
+.ipod-np-mini-icon {
+  width: 3.4cqw;
+  height: 3.4cqw;
+  color: #1676e8;
+  flex-shrink: 0;
+}
+
+.ipod-np-bottom {
+  padding-top: 1.4cqw;
+}
+
+.ipod-prog-row,
+.ipod-vol-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 2.2cqw;
+}
+
+.ipod-vol-icon {
+  width: 4cqw;
+  height: 4cqw;
+  color: #1676e8;
+  flex-shrink: 0;
+}
+
+.ipod-time-txt {
+  font-size: 3.2cqw;
+  font-weight: 700;
+  color: #374151;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ipod-gloss-track {
+  flex: 1;
+  height: 3.4cqw;
+  border-radius: 0.7cqw;
+  background: linear-gradient(180deg, #cfd4dc 0%, #edf0f5 55%, #ffffff 100%);
+  border: 1px solid #aeb5c0;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.ipod-gloss-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #74c4ff 0%, #2a8af0 50%, #1468d4 100%);
+  transition: width 0.2s linear;
+}
+
+/* Classic 3D Cover Flow Inside LCD */
+.ipod-cf {
+  flex: 1;
+  min-height: 0;
+  background: linear-gradient(180deg, #f8fafc 0%, #e5e9f0 64%, #d2d8e2 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 3cqw 2cqw 2.4cqw;
+  overflow: hidden;
+}
+
+.ipod-cf-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 320px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ipod-cf-stage:active {
+  cursor: grabbing;
+}
+
+.ipod-cf-card {
+  position: absolute;
+  width: 31cqw;
+  height: 31cqw;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 1cqw;
+  overflow: hidden;
+  background: #14161b;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.ipod-cf-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ipod-cf-caption {
+  text-align: center;
+  padding: 0 3cqw;
+}
+
+.ipod-cf-title {
+  font-size: 3.9cqw;
+  font-weight: 800;
+  color: #111317;
+}
+
+.ipod-cf-artist {
+  font-size: 3.2cqw;
+  font-weight: 600;
+  color: #525866;
+}
+
+/* Photos & Extras Views Inside LCD */
+.ipod-photos-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #0a0b0e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ipod-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.ipod-photo-counter {
+  position: absolute;
+  bottom: 2cqw;
+  right: 2.6cqw;
+  padding: 0.7cqw 2cqw;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.64);
+  color: #ffffff;
+  font-size: 3cqw;
+  font-weight: 700;
+}
+
+.ipod-extra-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  padding: 4cqw;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+}
+
+.ipod-extra-icon {
+  width: 12cqw;
+  height: 12cqw;
+  color: #1676e8;
+}
+
+.ipod-extra-clock {
+  font-size: 13cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #111317;
+  line-height: 1;
+}
+
+.ipod-extra-sub {
+  font-size: 3.8cqw;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.ipod-extra-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2cqw 3cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  background: #ffffff;
+}
+
+.ipod-extra-event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 1.5cqw 2.2cqw;
+  border-radius: 1.4cqw;
+  background: #f3f5f8;
+  border-left: 0.9cqw solid #1676e8;
+}
+
+.ipod-extra-ev-title {
+  font-size: 3.7cqw;
+  font-weight: 700;
+  color: #111317;
+}
+
+.ipod-extra-ev-time {
+  font-size: 3.3cqw;
+  font-weight: 700;
+  color: #1676e8;
+  flex-shrink: 0;
+}
+
+/* Tactile Circular Click Wheel (explicit equal cqw circle — never ovals!) */
+.ipod-wheel-area {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 3.5cqw;
+}
+
+.ipod-click-wheel {
+  position: relative;
+  width: 63.5cqw;
+  height: 63.5cqw;
+  border-radius: 50%;
+  background: var(--ipod-wheel-bg);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.14),
+    0 1px 2px rgba(255, 255, 255, 0.72);
+  touch-action: none;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ipod-click-wheel:active {
+  cursor: grabbing;
+}
+
+.ipod-wheel-lbl {
+  position: absolute;
+  color: var(--ipod-wheel-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 700;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5cqw;
+}
+
+.ipod-lbl-menu {
+  top: 7.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 4.1cqw;
+  letter-spacing: 0.06em;
+}
+
+.ipod-lbl-prev {
+  left: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ipod-lbl-next {
+  right: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ipod-lbl-play {
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ipod-wheel-ico {
+  width: 4.8cqw;
+  height: 4.8cqw;
+}
+
+.ipod-wheel-ico-sm {
+  width: 3.5cqw;
+  height: 3.5cqw;
+}
+
+/* Recessed Satin-Aluminium Centre Select Button */
+.ipod-center-btn {
+  width: 22.2cqw;
+  height: 22.2cqw;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0;
+  cursor: pointer;
+  background: linear-gradient(155deg, var(--ipod-center-top) 0%, var(--ipod-center-bot) 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.14),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.7),
+    0 1px 1px rgba(255, 255, 255, 0.5);
+  transition: transform 0.08s ease;
+}
+
+.ipod-center-btn:active {
+  transform: scale(0.95);
+}
+
+/* Subtle Footer Utility Strip under iPod */
+.ipod-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.ipod-room-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(24, 25, 29, 0.12);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #3f444e;
+}
+
+@media (max-width: 640px) {
+  .ipod-body-wrap {
+    width: min(86vw, calc(66vh * 0.60), 330px);
+  }
+  .ipod-room-hint {
+    font-size: 0.72rem;
   }
 }

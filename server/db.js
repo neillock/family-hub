@@ -593,6 +593,7 @@ export const JUKEBOX_SKINS = [
   'marshall-vinyl',
   'wallbox-amber',
   'wallbox-neon',
+  'ipod-classic',
 ];
 
 export function parseVisibleTabs(raw) {
