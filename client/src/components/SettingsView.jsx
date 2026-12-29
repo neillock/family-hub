@@ -137,6 +137,10 @@ export function SettingsView({
     tempUnit: settings?.tempUnit || 'C',
     timeFormat: settings?.timeFormat || '12h',
     screensaverMinutes: settings?.screensaverMinutes ?? 10,
+    screensaverStyle: settings?.screensaverStyle === 'photos' ? 'photos' : 'ambient',
+    ambientTheme: ['stone', 'slate', 'sage'].includes(settings?.ambientTheme)
+      ? settings.ambientTheme
+      : 'stone',
     nightModeEnabled: settings?.nightModeEnabled !== false,
     nightModeStart: settings?.nightModeStart || '22:00',
     nightModeEnd: settings?.nightModeEnd || '07:00',
@@ -240,6 +244,10 @@ export function SettingsView({
       tempUnit: settings.tempUnit || 'C',
       timeFormat: settings.timeFormat || '12h',
       screensaverMinutes: settings.screensaverMinutes ?? 10,
+      screensaverStyle: settings.screensaverStyle === 'photos' ? 'photos' : 'ambient',
+      ambientTheme: ['stone', 'slate', 'sage'].includes(settings.ambientTheme)
+        ? settings.ambientTheme
+        : 'stone',
       nightModeEnabled: settings.nightModeEnabled !== false,
       nightModeStart: settings.nightModeStart || '22:00',
       nightModeEnd: settings.nightModeEnd || '07:00',
@@ -343,6 +351,10 @@ export function SettingsView({
         tempUnit: prefs.tempUnit,
         timeFormat: prefs.timeFormat,
         screensaverMinutes: Math.max(0, Math.round(Number(prefs.screensaverMinutes) || 0)),
+        screensaverStyle: prefs.screensaverStyle === 'photos' ? 'photos' : 'ambient',
+        ambientTheme: ['stone', 'slate', 'sage'].includes(prefs.ambientTheme)
+          ? prefs.ambientTheme
+          : 'stone',
       };
       if (prefs.weatherLabel.trim()) {
         payload.weatherLabel = prefs.weatherLabel.trim();
@@ -957,6 +969,8 @@ export function SettingsView({
         {/* 1. Connected Devices — Fire Tablets, AMOLED & Admin Sessions */}
         <ConnectedDevicesCard
           authRole={authRole}
+          tapoState={tapoState}
+          onRefreshTapo={onRefreshTapo}
           onRefreshAuthStatus={onRefreshAuthStatus}
           onRequestLogout={() => setConfirmLogout(true)}
           onToast={onToast}
@@ -1812,19 +1826,51 @@ export function SettingsView({
               </div>
             </div>
 
+            <div className="field-row">
+              <div className="field">
+                <label className="field-label" htmlFor="pref-ss">Ambient Screensaver Timeout</label>
+                <select
+                  id="pref-ss"
+                  className="select"
+                  value={prefs.screensaverMinutes}
+                  onChange={(e) =>
+                    setPrefs({ ...prefs, screensaverMinutes: Number(e.target.value) })
+                  }
+                >
+                  {SCREENSAVER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="pref-ss-style">Screensaver Style</label>
+                <select
+                  id="pref-ss-style"
+                  className="select"
+                  value={prefs.screensaverStyle}
+                  onChange={(e) =>
+                    setPrefs({ ...prefs, screensaverStyle: e.target.value })
+                  }
+                >
+                  <option value="ambient">Ambient Home Dashboard (Clock, Weather &amp; Lights)</option>
+                  <option value="photos">Google Photos Slideshow</option>
+                </select>
+              </div>
+            </div>
+
             <div className="field">
-              <label className="field-label" htmlFor="pref-ss">Ambient Screensaver Timeout</label>
+              <label className="field-label" htmlFor="pref-amb-theme">
+                Ambient Dashboard Palette
+              </label>
               <select
-                id="pref-ss"
+                id="pref-amb-theme"
                 className="select"
-                value={prefs.screensaverMinutes}
-                onChange={(e) =>
-                  setPrefs({ ...prefs, screensaverMinutes: Number(e.target.value) })
-                }
+                value={prefs.ambientTheme}
+                onChange={(e) => setPrefs({ ...prefs, ambientTheme: e.target.value })}
               >
-                {SCREENSAVER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
+                <option value="stone">Warm Stone &amp; Alabaster (Light Neutral)</option>
+                <option value="slate">Deep Slate &amp; Twilight (Dark Glass)</option>
+                <option value="sage">Soft Sage &amp; Mist (Muted Botanical)</option>
               </select>
             </div>
 

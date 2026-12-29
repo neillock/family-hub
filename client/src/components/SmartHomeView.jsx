@@ -17,6 +17,7 @@ export function SmartHomeView({
   tapoState,
   loading,
   isParent = true,
+  allowedLights = [],
   onSetTapoState,
   onRefreshTapo,
   onToast,
@@ -41,10 +42,64 @@ export function SmartHomeView({
     };
   }, []);
 
-  const devices = tapoState?.devices || [];
+  const allDevices = tapoState?.devices || [];
   const unsupported = tapoState?.unsupported || [];
   const configured = tapoState ? tapoState.configured !== false : true;
-  const onDevices = devices.filter((d) => Boolean(d.isOn));
+
+  const isScoped = Array.isArray(allowedLights) && allowedLights.length > 0;
+  const allowedGroupIds = useMemo(() => {
+    const s = new Set();
+    for (const item of allowedLights || []) {
+      if (typeof item === 'string' && item.startsWith('group:')) {
+        s.add(item.slice(6));
+      }
+    }
+    return s;
+  }, [allowedLights]);
+  const allowedDeviceHosts = useMemo(() => {
+    const s = new Set();
+    for (const item of allowedLights || []) {
+      if (typeof item === 'string' && !item.startsWith('group:')) {
+        s.add(item);
+      }
+    }
+    return s;
+  }, [allowedLights]);
+
+  const devices = useMemo(() => {
+    if (!isScoped) return allDevices;
+    return allDevices.filter((d) => allowedDeviceHosts.has(d.host));
+  }, [allDevices, isScoped, allowedDeviceHosts]);
+
+  const customGroups = useMemo(() => {
+    const raw = Array.isArray(tapoState?.groups) ? tapoState.groups : [];
+    const byHost = new Map(allDevices.map((d) => [d.host, d]));
+    return raw
+      .filter((g) => !isScoped || allowedGroupIds.has(String(g.id)))
+      .map((g) => {
+        const members = (g.hosts || []).map((h) => byHost.get(h)).filter(Boolean);
+        return {
+          id: g.id,
+          name: g.name,
+          devices: members,
+          onCount: members.filter((d) => Boolean(d.isOn)).length,
+        };
+      })
+      .filter((g) => g.devices.length > 0);
+  }, [tapoState?.groups, allDevices, isScoped, allowedGroupIds]);
+
+  // All devices controllable by this tablet (explicit individual devices + members of allowed groups)
+  const controlledDevices = useMemo(() => {
+    if (!isScoped) return allDevices;
+    const seen = new Map();
+    for (const d of devices) seen.set(d.host, d);
+    for (const g of customGroups) {
+      for (const d of g.devices) seen.set(d.host, d);
+    }
+    return Array.from(seen.values());
+  }, [isScoped, allDevices, devices, customGroups]);
+
+  const onDevices = controlledDevices.filter((d) => Boolean(d.isOn));
   const onCount = onDevices.length;
 
   const roomGroups = useMemo(() => {
@@ -79,22 +134,6 @@ export function SmartHomeView({
     selectedRoom === 'all'
       ? roomGroups
       : roomGroups.filter((g) => g.name === selectedRoom);
-
-  const customGroups = useMemo(() => {
-    const raw = Array.isArray(tapoState?.groups) ? tapoState.groups : [];
-    const byHost = new Map(devices.map((d) => [d.host, d]));
-    return raw
-      .map((g) => {
-        const members = (g.hosts || []).map((h) => byHost.get(h)).filter(Boolean);
-        return {
-          id: g.id,
-          name: g.name,
-          devices: members,
-          onCount: members.filter((d) => Boolean(d.isOn)).length,
-        };
-      })
-      .filter((g) => g.devices.length > 0);
-  }, [tapoState?.groups, devices]);
 
   async function handleCustomGroupPower(group, turnOn) {
     if (busyGroups[group.id]) return;
@@ -342,10 +381,12 @@ export function SmartHomeView({
         <div className="view-title-group">
           <h1 className="view-title">Lights &amp; Switches</h1>
           <span className="secondary">
-            {loading && devices.length === 0
+            {loading && controlledDevices.length === 0
               ? 'Loading switches…'
-              : devices.length > 0
-                ? `${onCount} of ${devices.length} on${
+              : controlledDevices.length > 0
+                ? `${onCount} of ${controlledDevices.length} on${
+                    isScoped ? ' · this tablet' : ''
+                  }${
                     tapoState?.statusRefreshedAt || tapoState?.discoveredAt
                       ? ` · synced ${new Date(
                           tapoState.statusRefreshedAt || tapoState.discoveredAt
@@ -356,7 +397,9 @@ export function SmartHomeView({
                       : ''
                   }`
                 : configured
-                  ? 'No switches found yet'
+                  ? isScoped
+                    ? 'No assigned lights available'
+                    : 'No switches found yet'
                   : 'Tapo not configured yet'}
           </span>
         </div>
@@ -417,7 +460,7 @@ export function SmartHomeView({
         </div>
       ) : loading && devices.length === 0 ? (
         <div className="card empty-state">Loading smart switches…</div>
-      ) : devices.length === 0 ? (
+      ) : controlledDevices.length === 0 && customGroups.length === 0 ? (
         <div className="card smart-empty">
           <Lightbulb size={36} />
           <h2>No Switches Discovered Yet</h2>

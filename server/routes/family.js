@@ -1265,6 +1265,18 @@ export function createFamilyRouter(db, { onSettingsUpdated, requireParent, googl
       }
       updates.push(['screensaverMinutes', String(mins)]);
     }
+    if (body.screensaverStyle !== undefined) {
+      if (body.screensaverStyle !== 'ambient' && body.screensaverStyle !== 'photos') {
+        return res.status(400).json({ error: 'screensaverStyle must be ambient or photos' });
+      }
+      updates.push(['screensaverStyle', body.screensaverStyle]);
+    }
+    if (body.ambientTheme !== undefined) {
+      if (!['stone', 'slate', 'sage'].includes(body.ambientTheme)) {
+        return res.status(400).json({ error: 'ambientTheme must be stone, slate, or sage' });
+      }
+      updates.push(['ambientTheme', body.ambientTheme]);
+    }
     if (body.timeFormat !== undefined) {
       if (body.timeFormat !== '12h' && body.timeFormat !== '24h') {
         return res.status(400).json({ error: 'timeFormat must be 12h or 24h' });

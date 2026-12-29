@@ -160,6 +160,37 @@ export function createDeviceService(db) {
   const stmtUpdateJukeboxSkin = db.prepare(`
     UPDATE hub_devices SET jukebox_skin = ? WHERE id = ?
   `);
+  const stmtUpdateAllowedLights = db.prepare(`
+    UPDATE hub_devices SET allowed_lights_json = ? WHERE id = ?
+  `);
+
+  function parseAllowedLights(raw) {
+    if (!raw) return [];
+    let arr = raw;
+    if (typeof raw === 'string') {
+      try {
+        arr = JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      if (!trimmed || trimmed.length > 80) continue;
+      // Accept either 'group:<id>' or a device host identifier (IPv4 / govee id)
+      if (!/^(group:[A-Za-z0-9._:-]{1,64}|[A-Za-z0-9._:-]{1,64})$/.test(trimmed)) continue;
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        out.push(trimmed);
+      }
+      if (out.length >= 40) break;
+    }
+    return out;
+  }
   const stmtSetPaused = db.prepare(`
     UPDATE hub_devices
     SET paused = ?, cmd_seq = cmd_seq + 1, last_cmd = ?,
@@ -397,6 +428,7 @@ export function createDeviceService(db) {
       jukeboxSkin: JUKEBOX_SKINS.includes(row.jukebox_skin)
         ? row.jukebox_skin
         : gs.jukeboxSkin || 'black-frame',
+      allowedLights: parseAllowedLights(row.allowed_lights_json),
       useCustomSleep: Boolean(row.use_custom_sleep),
       sleepEnabled: eff.sleepEnabled,
       sleepStart: eff.sleepStart,
@@ -447,6 +479,7 @@ export function createDeviceService(db) {
       jukeboxSkin: JUKEBOX_SKINS.includes(row.jukebox_skin)
         ? row.jukebox_skin
         : globalSettings.jukeboxSkin || 'black-frame',
+      allowedLights: parseAllowedLights(row.allowed_lights_json),
       effectiveSleep: eff,
       createdAt: Number(row.created_at || 0),
       lastSeenAt: lastSeenMs,
@@ -604,6 +637,16 @@ export function createDeviceService(db) {
       if (s === '' || JUKEBOX_SKINS.includes(s)) {
         stmtUpdateJukeboxSkin.run(s, id);
       }
+    }
+
+    if (patch.allowedLights !== undefined) {
+      if (!Array.isArray(patch.allowedLights)) {
+        const err = new Error('allowedLights must be an array');
+        err.status = 400;
+        throw err;
+      }
+      const cleaned = parseAllowedLights(patch.allowedLights);
+      stmtUpdateAllowedLights.run(JSON.stringify(cleaned), id);
     }
 
     const updated = stmtGetDevice.get(id);

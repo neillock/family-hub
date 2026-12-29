@@ -67,8 +67,9 @@ export function createWeatherRouter(db) {
       'current',
       'temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m'
     );
-    url.searchParams.set('daily', 'temperature_2m_max,temperature_2m_min');
-    url.searchParams.set('forecast_days', '1');
+    url.searchParams.set('hourly', 'temperature_2m,weather_code');
+    url.searchParams.set('daily', 'weather_code,temperature_2m_max,temperature_2m_min');
+    url.searchParams.set('forecast_days', '4');
     url.searchParams.set('timezone', 'auto');
     if (unit === 'F') {
       url.searchParams.set('temperature_unit', 'fahrenheit');
@@ -88,7 +89,54 @@ export function createWeatherRouter(db) {
       const payload = await response.json();
       const current = payload?.current || {};
       const daily = payload?.daily || {};
+      const hourlyRaw = payload?.hourly || {};
       const code = Number.isInteger(current.weather_code) ? current.weather_code : 0;
+
+      // Build next 12 hours of temperature + condition for the ambient temperature wave
+      const hourly = [];
+      const hTimes = Array.isArray(hourlyRaw.time) ? hourlyRaw.time : [];
+      const hTemps = Array.isArray(hourlyRaw.temperature_2m) ? hourlyRaw.temperature_2m : [];
+      const hCodes = Array.isArray(hourlyRaw.weather_code) ? hourlyRaw.weather_code : [];
+      const curTimePrefix = typeof current.time === 'string' ? current.time.slice(0, 13) : '';
+      let startIdx = curTimePrefix ? hTimes.findIndex((t) => String(t).startsWith(curTimePrefix)) : 0;
+      if (startIdx < 0) startIdx = 0;
+      for (let i = startIdx; i < Math.min(hTimes.length, startIdx + 14); i += 1) {
+        if (typeof hTemps[i] !== 'number') continue;
+        const iso = String(hTimes[i] || '');
+        const hhmm = iso.includes('T') ? iso.slice(11, 16) : '';
+        const hCode = Number.isInteger(hCodes[i]) ? hCodes[i] : code;
+        hourly.push({
+          time: iso,
+          hourLabel: hhmm,
+          temp: Math.round(hTemps[i] * 10) / 10,
+          weatherCode: hCode,
+          condition: WMO_CONDITIONS[hCode] || 'Fair'
+        });
+      }
+
+      // Build 4-day daily forecast tiles
+      const dailyForecast = [];
+      const dTimes = Array.isArray(daily.time) ? daily.time : [];
+      const dMax = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : [];
+      const dMin = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : [];
+      const dCodes = Array.isArray(daily.weather_code) ? daily.weather_code : [];
+      for (let i = 0; i < Math.min(4, dTimes.length); i += 1) {
+        const dCode = Number.isInteger(dCodes[i]) ? dCodes[i] : code;
+        const dateStr = String(dTimes[i] || '');
+        let dayLabel = i === 0 ? 'Today' : '';
+        if (!dayLabel && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          const [y, m, d] = dateStr.split('-').map(Number);
+          dayLabel = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short' });
+        }
+        dailyForecast.push({
+          date: dateStr,
+          dayLabel: dayLabel || `Day ${i + 1}`,
+          high: typeof dMax[i] === 'number' ? Math.round(dMax[i]) : null,
+          low: typeof dMin[i] === 'number' ? Math.round(dMin[i]) : null,
+          weatherCode: dCode,
+          condition: WMO_CONDITIONS[dCode] || 'Fair'
+        });
+      }
 
       const data = {
         unavailable: false,
@@ -114,6 +162,8 @@ export function createWeatherRouter(db) {
             : null,
         windSpeed:
           typeof current.wind_speed_10m === 'number' ? Math.round(current.wind_speed_10m) : null,
+        hourly,
+        daily: dailyForecast,
         unit,
         updatedAt: new Date(now).toISOString()
       };

@@ -260,6 +260,7 @@ export function initDatabase(dbPath = path.join(DATA_DIR, 'family-hub.db')) {
       night_seq INTEGER NOT NULL DEFAULT 0,
       wake_seq INTEGER NOT NULL DEFAULT 0,
       jukebox_skin TEXT NOT NULL DEFAULT '',
+      allowed_lights_json TEXT NOT NULL DEFAULT '[]',
       created_at INTEGER NOT NULL,
       last_seen_at INTEGER NOT NULL
     );
@@ -425,10 +426,13 @@ function migrateEventsForGoogle(db) {
     ).run('radioTabMigrated', '1');
   }
 
-  // Ensure hub_devices has per-device jukebox_skin column on existing databases
+  // Ensure hub_devices has per-device jukebox_skin and allowed_lights_json columns on existing databases
   const devCols = new Set(db.prepare('PRAGMA table_info(hub_devices)').all().map((c) => c.name));
   if (!devCols.has('jukebox_skin')) {
     db.exec("ALTER TABLE hub_devices ADD COLUMN jukebox_skin TEXT NOT NULL DEFAULT ''");
+  }
+  if (!devCols.has('allowed_lights_json')) {
+    db.exec("ALTER TABLE hub_devices ADD COLUMN allowed_lights_json TEXT NOT NULL DEFAULT '[]'");
   }
 }
 
@@ -585,15 +589,14 @@ function seedDefaults(db) {
 }
 
 export const ALL_HUB_SECTIONS = ['today', 'calendar', 'chores', 'meals', 'home', 'sonos', 'spotify', 'jukebox', 'radio', 'gemini'];
+export const AMBIENT_THEMES = ['stone', 'slate', 'sage'];
 export const JUKEBOX_SKINS = [
   'black-frame',
   'white-frame',
   'walnut-vinyl',
   'retro-hifi',
-  'marshall-vinyl',
-  'wallbox-amber',
-  'wallbox-neon',
   'ipod-classic',
+  'winamp-classic',
 ];
 
 export function parseVisibleTabs(raw) {
@@ -624,6 +627,8 @@ export function getSettingsMap(db) {
     weatherLon: Number.parseFloat(map.weatherLon ?? '-0.1276'),
     weatherLabel: map.weatherLabel || 'Home',
     screensaverMinutes: Number.parseInt(map.screensaverMinutes ?? '5', 10),
+    screensaverStyle: map.screensaverStyle === 'photos' ? 'photos' : 'ambient',
+    ambientTheme: AMBIENT_THEMES.includes(map.ambientTheme) ? map.ambientTheme : 'stone',
     timeFormat: map.timeFormat === '12h' ? '12h' : '24h',
     tempUnit: map.tempUnit === 'F' ? 'F' : 'C',
     visibleTabs: parseVisibleTabs(map.visibleTabs),

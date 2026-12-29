@@ -19,16 +19,6 @@ A self-hosted, Skylight-inspired **Family Wall Display, Smart Home Controller & 
   </tr>
   <tr>
     <td width="50%">
-      <strong>Marshall Vinyl 45 RPM Jukebox Deck</strong><br/>
-      <img src="docs/screenshots/jukebox-marshall.png" alt="Marshall Vinyl 45 RPM Jukebox" />
-    </td>
-    <td width="50%">
-      <strong>SL Wallbox 50 (80s Neon Backlit Glass)</strong><br/>
-      <img src="docs/screenshots/jukebox-wallbox.png" alt="SL Wallbox 50 80s Neon Jukebox" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
       <strong>Family Music Shelves (Sonos + Spotify)</strong><br/>
       <img src="docs/screenshots/jukebox-shelves.png" alt="Jukebox Family Shelves" />
     </td>
@@ -47,12 +37,12 @@ A self-hosted, Skylight-inspired **Family Wall Display, Smart Home Controller & 
 
 ## What's Included
 
-- **Family Calendar & Today Agenda** — Colour-coded per family member, two-way **Google Calendar** OAuth sync (with family invites), free read-only `.ics` calendar feeds (Google / Apple iCloud), pinned notes, and countdowns.
-- **Chores, Routines & Stars Shop** — Morning, after-school, and bedtime routines where kids tap to earn stars and redeem family rewards.
-- **Meals & Lists** — Weekly dinner planner, shopping lists, and to-do lists.
-- **Sonos + Spotify + Interactive Jukebox** — Whole-home Sonos playback, volume & grouping, Spotify search & personal library integration, family music shelves, and 7 selectable Jukebox decks (Wall-Mounted CD Player, **Marshall Vinyl 45 RPM**, and **SL Wallbox 50** in Amber Pub & 80s Neon glass — saved per device!).
-- **Smart Lights & Plugs (Local LAN)** — Direct local control for **TP-Link Tapo / Kasa** plugs & bulbs and **Govee** LAN lights with custom rooms and device groups.
-- **Ambient Photo Screensaver & Overnight Night Mode** — Google Photos shared album sync or local photo uploads, plus per-device overnight sleep schedules and 5-tap glass wake.
+- **Family Calendar & Today Agenda**: Colour-coded per family member, multi-day spanning bars in Month view, two-way **Google Calendar** OAuth sync (with family invites), free read-only `.ics` calendar feeds (Google / Apple iCloud), pinned notes, and countdowns.
+- **Chores, Routines & Stars Shop**: Morning, after-school, and bedtime routines where kids tap to earn stars and redeem family rewards.
+- **Meals & Lists**: Weekly dinner planner, shopping lists, and to-do lists.
+- **Sonos + Spotify + Interactive Jukebox & Radio**: Whole-home Sonos playback, volume & grouping, Spotify search & personal library integration, family music shelves, **Roberts Revival Petite Radio** mode, and 6 selectable Jukebox decks (Wall-Mounted CD Player in Black or White Frame, **Walnut Vinyl**, **90s Hi-Fi**, **iPod Classic** with Click Wheel & Cover Flow, and **Classic Winamp 2.91** with Playlist & 10-band EQ, saved per device).
+- **Smart Lights & Plugs (Local LAN)**: Direct local control for **TP-Link Tapo / Kasa** plugs & bulbs and **Govee** LAN lights with custom rooms, light groups, and per-tablet allowed-lights scoping.
+- **Ambient Home Dashboard Screensaver & Overnight Night Mode**: Portrait-first Ambient Home Dashboard (clock, 4-day weather forecast, clickable upcoming calendar events, anti-clipping family photo frame, quick lights + All Lights shortcut, live Sonos bar, and 3 switchable palettes: Warm Stone, Deep Slate, and Soft Sage) alongside Google Photos slideshow mode, per-device overnight sleep schedules, and 5-tap glass wake.
 - **Connected Devices Manager** — Monitor, rename, pause, wake, sleep, reload, or push wireless OTA updates to every connected Fire tablet, phone admin, and AMOLED puck from Settings.
 - **Optional Gemini Home Assistant** — Voice & text assistant that can read/add calendar events, toggle lights, and control Sonos with configurable daily usage caps.
 - **Native Fire Tablet Kiosk APK (`android-kiosk/`)** — Free, open-source alternative to paid kiosk browsers with full-screen immersive mode, real backlight night-sleep + morning wake alarm, microphone permissions, and a hidden 5-tap top-left settings menu.

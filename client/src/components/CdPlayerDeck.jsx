@@ -29,10 +29,9 @@ import {
 import { api } from '../api';
 import { useHomeWifiWakeLock } from '../hooks/useHomeWifiWakeLock';
 import { colorKeyFromHex, formatClock, isSafeLocalArtUrl } from '../utils';
-import { MarshallJukeboxDeck } from './MarshallJukeboxDeck';
-import { Wallbox50Deck } from './Wallbox50Deck';
 import { RobertsRadioView } from './RobertsRadioView';
 import { IpodClassicDeck } from './IpodClassicDeck';
+import { WinampDeck } from './WinampDeck';
 
 function parseClockSeconds(str) {
   if (!str || typeof str !== 'string') return 0;
@@ -55,10 +54,8 @@ const JUKEBOX_SKIN_OPTIONS = [
   { id: 'white-frame', label: 'White Frame' },
   { id: 'walnut-vinyl', label: 'Walnut Vinyl' },
   { id: 'retro-hifi', label: '90s Hi-Fi' },
-  { id: 'marshall-vinyl', label: 'Marshall Vinyl' },
-  { id: 'wallbox-amber', label: 'Wallbox 50 · Amber' },
-  { id: 'wallbox-neon', label: 'Wallbox 50 · 80s Neon' },
   { id: 'ipod-classic', label: 'iPod Classic' },
+  { id: 'winamp-classic', label: 'Winamp' },
 ];
 
 export function CdPlayerDeck({
@@ -210,7 +207,10 @@ export function CdPlayerDeck({
     };
   }, [speakerMenuOpen, clearSpeakerAutoClose, scheduleSpeakerAutoClose]);
 
-  const persistedSkin = deviceJukeboxSkin || settings?.jukeboxSkin || 'black-frame';
+  const rawPersistedSkin = deviceJukeboxSkin || settings?.jukeboxSkin || 'black-frame';
+  const persistedSkin = JUKEBOX_SKIN_OPTIONS.some((s) => s.id === rawPersistedSkin)
+    ? rawPersistedSkin
+    : 'black-frame';
   const activeSkin = optimisticSkin || persistedSkin;
 
   useEffect(() => {
@@ -622,9 +622,8 @@ export function CdPlayerDeck({
     return null;
   }, [activeQueueItems, room?.usingQueue, isCdTransitioning]);
 
-  const isMarshallRework = activeSkin === 'marshall-vinyl';
-  const isWallboxRework = activeSkin === 'wallbox-amber' || activeSkin === 'wallbox-neon';
   const isIpodRework = activeSkin === 'ipod-classic';
+  const isWinampRework = activeSkin === 'winamp-classic';
 
   function renderSpeakerPopover() {
     if (allSpeakerChoices.length === 0) return null;
@@ -749,6 +748,7 @@ export function CdPlayerDeck({
     handleSeekCommit,
     draftVolume,
     handleVolumeDelta,
+    handleVolumeSlider,
     runTransport,
     items,
     members,
@@ -930,30 +930,13 @@ export function CdPlayerDeck({
         </div>
       )}
 
-      {isMarshallRework ? (
-        <div
-          className="cd-rework-shell"
-          onTouchStart={handleStageTouchStart}
-          onTouchMove={handleStageTouchMove}
-          onTouchEnd={handleStageTouchEnd}
-        >
-          <MarshallJukeboxDeck {...reworkProps} />
-        </div>
-      ) : isWallboxRework ? (
-        <div
-          className="cd-rework-shell"
-          onTouchStart={handleStageTouchStart}
-          onTouchMove={handleStageTouchMove}
-          onTouchEnd={handleStageTouchEnd}
-        >
-          <Wallbox50Deck
-            {...reworkProps}
-            variant={activeSkin === 'wallbox-neon' ? 'neon' : 'amber'}
-          />
-        </div>
-      ) : isIpodRework ? (
+      {isIpodRework ? (
         <div className="cd-rework-shell cd-ipod-shell">
           <IpodClassicDeck {...reworkProps} />
+        </div>
+      ) : isWinampRework ? (
+        <div className="cd-rework-shell cd-winamp-shell">
+          <WinampDeck {...reworkProps} />
         </div>
       ) : (
       <>

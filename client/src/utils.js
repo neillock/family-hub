@@ -154,6 +154,61 @@ export function formatEventTime(event, timeFormat = '12h') {
   return startStr;
 }
 
+const MAX_MULTIDAY_SPAN = 366;
+
+export function getEventDateKeys(event) {
+  const rawStart = event?.startTime ?? event?.start_time;
+  const start = parseEventDate(rawStart);
+  if (!start) return [];
+
+  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const rawEnd = event?.endTime ?? event?.end_time;
+  const end = parseEventDate(rawEnd);
+
+  let endDay = startDay;
+  if (end) {
+    const isAllDay = Boolean(
+      event?.allDay || event?.all_day || /^\d{4}-\d{2}-\d{2}$/.test(String(rawEnd || ''))
+    );
+    if (isAllDay) {
+      const candidate = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+      if (candidate >= startDay) endDay = candidate;
+    } else if (end.getTime() > start.getTime()) {
+      // Subtract 1 ms so timed events ending exactly at 00:00 don't bleed into the next day
+      const adjusted = new Date(end.getTime() - 1);
+      const candidate = new Date(adjusted.getFullYear(), adjusted.getMonth(), adjusted.getDate());
+      if (candidate >= startDay) endDay = candidate;
+    }
+  }
+
+  const keys = [];
+  const cursor = new Date(startDay);
+  while (cursor <= endDay && keys.length < MAX_MULTIDAY_SPAN) {
+    keys.push(toDateKey(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return keys;
+}
+
+export function formatEventTimeForDay(event, timeFormat = '12h', span = null) {
+  if (!span || !span.isMultiDay) {
+    return formatEventTime(event, timeFormat);
+  }
+  const dayLabel = `Day ${span.dayIndex}/${span.totalDays}`;
+  if (event.allDay) {
+    return `All day · ${dayLabel}`;
+  }
+  const start = parseEventDate(event.startTime);
+  const end = parseEventDate(event.endTime);
+  if (span.isStart && start) {
+    return `${formatClock(start, timeFormat)} → · ${dayLabel}`;
+  }
+  if (span.isEnd && end) {
+    return `Until ${formatClock(end, timeFormat)} · ${dayLabel}`;
+  }
+  return `All day · ${dayLabel}`;
+}
+
 export function toLocalDateTimeInput(isoString, fallbackDateKey) {
   const d = parseEventDate(isoString);
   if (!d) {
