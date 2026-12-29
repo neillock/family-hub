@@ -394,11 +394,20 @@ export function parseIcs(icsText) {
     const notes = (ev.description || '').slice(0, 500);
     const externalUid = (ev.uid || `evt-${i}-${ev.dtstart.iso}`).slice(0, 200);
 
+    // RFC 5545 all-day DTEND is exclusive; normalize to inclusive YYYY-MM-DD (matching Google Calendar sync)
+    let normalizedEnd = ev.dtend ? ev.dtend.iso : null;
+    if (ev.dtstart.allDay && ev.dtend && ev.dtend.allDay && /^\d{4}-\d{2}-\d{2}$/.test(ev.dtend.iso)) {
+      const [ey, em, ed] = ev.dtend.iso.split('-').map(Number);
+      const prev = new Date(Date.UTC(ey, em - 1, ed - 1));
+      const inclusive = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}-${String(prev.getUTCDate()).padStart(2, '0')}`;
+      normalizedEnd = inclusive >= ev.dtstart.iso ? inclusive : ev.dtstart.iso;
+    }
+
     events.push({
       externalUid,
       title,
       startTime: ev.dtstart.iso,
-      endTime: ev.dtend ? ev.dtend.iso : null,
+      endTime: normalizedEnd,
       allDay: Boolean(ev.dtstart.allDay),
       location,
       notes,

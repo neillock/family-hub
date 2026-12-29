@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   CloudSun,
   Disc3,
@@ -18,7 +20,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { api } from '../api';
-import { formatClock, isSafeLocalArtUrl, isSafePhotoUrl } from '../utils';
+import { formatClock, getEventDateKeys, isSafeLocalArtUrl, isSafePhotoUrl, toDateKey } from '../utils';
 
 const FACEPLATES = [
   { id: 'silver', label: 'Classic Silver' },
@@ -82,6 +84,10 @@ export function IpodClassicDeck({
   onSwitchRoom,
   onRefreshSonos,
   allSpeakerChoices = [],
+  speakerMenuOpen = false,
+  setSpeakerMenuOpen,
+  speakerMenuRef,
+  renderSpeakerPopover,
   activeQueueItems = [],
   handlePlayQueueTrack,
   handleToggleShuffle,
@@ -254,11 +260,8 @@ export function IpodClassicDeck({
   );
 
   const todayEvents = useMemo(() => {
-    const todayIso = (now || new Date()).toISOString().slice(0, 10);
-    return (events || []).filter((ev) => {
-      const startStr = String(ev.start_time || ev.startTime || ev.start || '');
-      return startStr.startsWith(todayIso);
-    });
+    const todayKey = toDateKey(now || new Date());
+    return (events || []).filter((ev) => getEventDateKeys(ev).includes(todayKey));
   }, [events, now]);
 
   // Build rows for whichever menu screen is currently active
@@ -929,8 +932,9 @@ export function IpodClassicDeck({
 
   return (
     <div className="ipod-stage" onPointerDown={markInteraction}>
-      {/* Authentic 6th/7th-Gen iPod Classic Body (cqw proportion-locked!) */}
-      <div className={`ipod-body-wrap finish-${faceplate}`}>
+      {/* Centre Stage: Authentic 6th/7th-Gen iPod Classic Body (cqw proportion-locked!) */}
+      <div className="ipod-center-stage">
+        <div className={`ipod-body-wrap finish-${faceplate}`}>
         <div className="ipod-body">
           <div className="ipod-anodised-sheen" aria-hidden="true" />
 
@@ -1291,17 +1295,40 @@ export function IpodClassicDeck({
             </div>
           </div>
         </div>
+        </div>
       </div>
 
-      {/* Subtle Bottom Utility Bar (Design Picker + Active Room Hint) */}
+      {/* Bottom-Docked Bar (Design Picker + Interactive Speaker Switcher) */}
       <div className="ipod-footer-bar">
         {renderDesignPicker && renderDesignPicker()}
-        <span className="ipod-room-hint">
-          <span className={isPlaying ? 'cd-room-dot is-playing' : 'cd-room-dot'} aria-hidden="true" />
-          <span>{roomLabel}</span>
-          <span className="cd-room-sep">·</span>
-          <span>Scrub wheel to scroll · Tap wheel edge to control</span>
-        </span>
+        <div ref={speakerMenuRef} className="cd-speaker-anchor ipod-speaker-anchor">
+          <button
+            type="button"
+            className={
+              speakerMenuOpen
+                ? 'cd-deck-room-pill is-switchable is-active'
+                : 'cd-deck-room-pill is-switchable'
+            }
+            aria-expanded={speakerMenuOpen}
+            aria-label={`Speaker: ${roomLabel}. Tap to switch speakers.`}
+            onClick={() => {
+              if (allSpeakerChoices.length > 0 && setSpeakerMenuOpen) {
+                setSpeakerMenuOpen((v) => !v);
+              }
+            }}
+          >
+            <span
+              className={isPlaying ? 'cd-room-dot is-playing' : 'cd-room-dot'}
+              aria-hidden="true"
+            />
+            <span className="truncate">{roomLabel}</span>
+            <span className="cd-room-sep">·</span>
+            <span>{isPlaying ? 'PLAYING' : 'PAUSED'}</span>
+            {allSpeakerChoices.length > 1 &&
+              (speakerMenuOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />)}
+          </button>
+          {renderSpeakerPopover && renderSpeakerPopover()}
+        </div>
       </div>
     </div>
   );

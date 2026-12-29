@@ -4,6 +4,8 @@ import {
   Clock,
   Disc3,
   Download,
+  Layers,
+  Lightbulb,
   Monitor,
   Moon,
   Pause,
@@ -82,6 +84,8 @@ function dotClass(dev) {
 
 export function ConnectedDevicesCard({
   authRole,
+  tapoState,
+  onRefreshTapo,
   onRefreshAuthStatus,
   onRequestLogout,
   onToast,
@@ -100,9 +104,11 @@ export function ConnectedDevicesCard({
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
 
-  // Expanded per-device sleep schedule editor
+  // Expanded per-device sleep schedule editor & per-device lights picker
   const [expandedId, setExpandedId] = useState(null);
   const [sleepDrafts, setSleepDrafts] = useState({});
+  const [expandedLightsId, setExpandedLightsId] = useState(null);
+  const [lightsDrafts, setLightsDrafts] = useState({});
 
   // Confirm modals
   const [confirmTerminateDevice, setConfirmTerminateDevice] = useState(null);
@@ -179,7 +185,59 @@ export function ConnectedDevicesCard({
             : Number(eff.screensaverMinutes ?? 5),
       },
     }));
+    setExpandedLightsId(null);
     setExpandedId(dev.id);
+  }
+
+  function openLightsEditor(dev) {
+    if (expandedLightsId === dev.id) {
+      setExpandedLightsId(null);
+      return;
+    }
+    setExpandedId(null);
+    setLightsDrafts((prev) => ({
+      ...prev,
+      [dev.id]: Array.isArray(dev.allowedLights) ? [...dev.allowedLights] : [],
+    }));
+    setExpandedLightsId(dev.id);
+    if ((!tapoState?.devices || tapoState.devices.length === 0) && onRefreshTapo) {
+      onRefreshTapo();
+    }
+  }
+
+  function toggleLightDraft(devId, token) {
+    setLightsDrafts((prev) => {
+      const cur = Array.isArray(prev[devId]) ? prev[devId] : [];
+      const exists = cur.includes(token);
+      return {
+        ...prev,
+        [devId]: exists ? cur.filter((x) => x !== token) : [...cur, token],
+      };
+    });
+  }
+
+  async function handleSaveLights(dev, overrideList = null) {
+    const nextList = Array.isArray(overrideList)
+      ? overrideList
+      : Array.isArray(lightsDrafts[dev.id])
+        ? lightsDrafts[dev.id]
+        : [];
+    setBusyKey(`lights:${dev.id}`);
+    try {
+      await api.updateDevice(dev.id, { allowedLights: nextList });
+      await loadDevices({ silent: true });
+      if (onRefreshAuthStatus) onRefreshAuthStatus();
+      onToast(
+        nextList.length > 0
+          ? `Saved ${nextList.length} light${nextList.length === 1 ? '' : 's'} for ${dev.name}`
+          : `${dev.name} can now control all lights`
+      );
+      setExpandedLightsId(null);
+    } catch (err) {
+      onError(err.message || 'Could not save allowed lights');
+    } finally {
+      setBusyKey('');
+    }
   }
 
   function updateDraft(devId, patch) {
@@ -480,6 +538,14 @@ export function ConnectedDevicesCard({
                             {eff.screensaverMinutes > 0
                               ? `${isAmoled ? 'Auto-sleep' : 'Screensaver'} ${eff.screensaverMinutes}m`
                               : `${isAmoled ? 'Auto-sleep' : 'Screensaver'} off`}
+                            {!isAmoled && (
+                              <>
+                                {' · '}
+                                {Array.isArray(dev.allowedLights) && dev.allowedLights.length > 0
+                                  ? `${dev.allowedLights.length} light${dev.allowedLights.length === 1 ? '' : 's'} selected`
+                                  : 'All lights'}
+                              </>
+                            )}
                           </span>
                         </div>
                       )}
@@ -563,6 +629,21 @@ export function ConnectedDevicesCard({
                         <Clock size={14} />
                         <span>Sleep Timing</span>
                       </button>
+
+                      {!isAmoled && (
+                        <button
+                          type="button"
+                          className={
+                            expandedLightsId === dev.id
+                              ? 'btn btn-primary btn-sm'
+                              : 'btn btn-subtle btn-sm'
+                          }
+                          onClick={() => openLightsEditor(dev)}
+                        >
+                          <Lightbulb size={14} />
+                          <span>Lights</span>
+                        </button>
+                      )}
                     </>
                   )}
 
@@ -746,6 +827,140 @@ export function ConnectedDevicesCard({
                     </div>
                   </div>
                 )}
+
+                {/* Expandable Per-Tablet Allowed Lights & Groups Picker */}
+                {!isAmoled && expandedLightsId === dev.id && (() => {
+                  const selected = Array.isArray(lightsDrafts[dev.id]) ? lightsDrafts[dev.id] : [];
+                  const selectedSet = new Set(selected);
+                  const allTapoDevices = Array.isArray(tapoState?.devices) ? tapoState.devices : [];
+                  const allTapoGroups = Array.isArray(tapoState?.groups) ? tapoState.groups : [];
+                  return (
+                    <div className="dev-sleep-drawer dev-lights-drawer">
+                      <div className="dev-lights-head">
+                        <div>
+                          <div className="feed-name">Lights &amp; Groups on {dev.name}</div>
+                          <div className="feed-status">
+                            {selected.length === 0
+                              ? 'No lights picked: this tablet can control every light in the house.'
+                              : `Scoped to ${selected.length} selected item${selected.length === 1 ? '' : 's'} (applies to Ambient Dashboard & Lights tab).`}
+                          </div>
+                        </div>
+                        {selected.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-subtle btn-sm"
+                            onClick={() =>
+                              setLightsDrafts((prev) => ({ ...prev, [dev.id]: [] }))
+                            }
+                          >
+                            Allow All
+                          </button>
+                        )}
+                      </div>
+
+                      {allTapoDevices.length === 0 && allTapoGroups.length === 0 ? (
+                        <div className="feed-status">
+                          No smart lights loaded yet. Open the Lights tab or refresh Tapo devices first.
+                        </div>
+                      ) : (
+                        <>
+                          {allTapoGroups.length > 0 && (
+                            <div className="dev-lights-section">
+                              <div className="dev-lights-label">
+                                <Layers size={13} />
+                                <span>Light Groups</span>
+                              </div>
+                              <div className="dev-light-chip-grid">
+                                {allTapoGroups.map((grp) => {
+                                  const token = `group:${grp.id}`;
+                                  const active = selectedSet.has(token);
+                                  return (
+                                    <button
+                                      key={token}
+                                      type="button"
+                                      className={
+                                        active
+                                          ? 'dev-light-chip is-selected'
+                                          : 'dev-light-chip'
+                                      }
+                                      aria-pressed={active}
+                                      onClick={() => toggleLightDraft(dev.id, token)}
+                                    >
+                                      <Layers size={14} />
+                                      <span className="truncate">{grp.name}</span>
+                                      <span className="dev-light-chip-sub">
+                                        {(grp.hosts || []).length}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {allTapoDevices.length > 0 && (
+                            <div className="dev-lights-section">
+                              <div className="dev-lights-label">
+                                <Lightbulb size={13} />
+                                <span>Individual Lights &amp; Plugs</span>
+                              </div>
+                              <div className="dev-light-chip-grid">
+                                {allTapoDevices.map((light) => {
+                                  const token = light.host;
+                                  const active = selectedSet.has(token);
+                                  return (
+                                    <button
+                                      key={token}
+                                      type="button"
+                                      className={
+                                        active
+                                          ? 'dev-light-chip is-selected'
+                                          : 'dev-light-chip'
+                                      }
+                                      aria-pressed={active}
+                                      onClick={() => toggleLightDraft(dev.id, token)}
+                                    >
+                                      <Lightbulb size={14} />
+                                      <span className="truncate">
+                                        {light.alias || light.host}
+                                      </span>
+                                      {light.room && (
+                                        <span className="dev-light-chip-sub">
+                                          {light.room}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busyKey === `lights:${dev.id}`}
+                          onClick={() => handleSaveLights(dev)}
+                        >
+                          <Save size={15} />
+                          <span>
+                            {busyKey === `lights:${dev.id}` ? 'Saving…' : 'Save Lights'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-subtle btn-sm"
+                          onClick={() => setExpandedLightsId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

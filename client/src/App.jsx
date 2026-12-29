@@ -154,6 +154,7 @@ export function App() {
   const [activeDrop, setActiveDrop] = useState(null);
   const [nextUpRequest, setNextUpRequest] = useState(null);
   const [jukeboxAddRequest, setJukeboxAddRequest] = useState(null);
+  const [calendarEventRequest, setCalendarEventRequest] = useState(null);
   const [toast, setToast] = useState(null);
 
   const onboardingAutoCheckedRef = useRef(false);
@@ -539,6 +540,7 @@ export function App() {
   }, [auth.authenticated, activeTab, refreshJukebox]);
 
   const deviceCfg = auth.device || null;
+  const deviceAllowedLights = Array.isArray(deviceCfg?.allowedLights) ? deviceCfg.allowedLights : [];
   const devicePaused = Boolean(auth.role === 'kiosk' && deviceCfg?.paused);
   const screensaverMinutes =
     deviceCfg && typeof deviceCfg.screensaverMinutes === 'number'
@@ -631,15 +633,15 @@ export function App() {
     }
   }, [cdDeckOpen, activeTab, isJukeboxPlayingNow]);
 
-  // Load Tapo devices when switching to Lights tab (cached in state, gentle refresh while open)
+  // Load Tapo devices when on Lights tab OR showing the Ambient Dashboard Screensaver
   useEffect(() => {
-    if (!auth.authenticated || activeTab !== 'home') return undefined;
+    if (!auth.authenticated || (activeTab !== 'home' && !screensaverActive)) return undefined;
     refreshTapo();
     const tapoTimer = setInterval(() => {
       if (!document.hidden) refreshTapo();
     }, 20000);
     return () => clearInterval(tapoTimer);
-  }, [auth.authenticated, activeTab, refreshTapo]);
+  }, [auth.authenticated, activeTab, screensaverActive, refreshTapo]);
 
   // Clock ticker (every 15 seconds — gentle on Fire HD 10 CPU)
   useEffect(() => {
@@ -1026,6 +1028,8 @@ export function App() {
               googleConnected={googleConnected}
               isParent={isParent}
               initialViewMode={effectiveTab === 'today' ? 'agenda' : 'week'}
+              openEventRequest={calendarEventRequest}
+              onConsumeOpenEventRequest={() => setCalendarEventRequest(null)}
               onRefresh={refreshBootstrap}
               onToast={showToast}
               onError={showError}
@@ -1056,6 +1060,7 @@ export function App() {
               tapoState={tapoState}
               loading={tapoLoading}
               isParent={isParent}
+              allowedLights={deviceAllowedLights}
               onSetTapoState={setTapoState}
               onRefreshTapo={refreshTapo}
               onToast={showToast}
@@ -1386,6 +1391,8 @@ export function App() {
           events={events}
           members={members}
           sonosState={sonosState}
+          tapoState={tapoState}
+          allowedLights={deviceAllowedLights}
           photos={photosState?.photos || []}
           isParent={isParent}
           onWake={() => {
@@ -1400,11 +1407,39 @@ export function App() {
               setNextUpRequest({ roomId, openQueue: false, ts: Date.now() });
             }
           }}
+          onOpenJukebox={(roomId) => {
+            lastActivityRef.current = Date.now();
+            setScreensaverActive(false);
+            if (roomId) {
+              setJukeboxSession((prev) => ({ ...(prev || {}), roomId }));
+            }
+            setCdDeckOpen(true);
+          }}
+          onOpenRadio={() => {
+            lastActivityRef.current = Date.now();
+            setScreensaverActive(false);
+            setActiveTab('radio');
+          }}
+          onOpenLights={() => {
+            lastActivityRef.current = Date.now();
+            setScreensaverActive(false);
+            setActiveTab('home');
+          }}
           onOpenCalendar={() => {
             lastActivityRef.current = Date.now();
             setScreensaverActive(false);
             setActiveTab(visibleTabs.includes('today') ? 'today' : 'calendar');
           }}
+          onOpenCalendarEvent={(ev) => {
+            lastActivityRef.current = Date.now();
+            setScreensaverActive(false);
+            setActiveTab(visibleTabs.includes('calendar') ? 'calendar' : 'today');
+            if (ev) {
+              setCalendarEventRequest({ event: ev, ts: Date.now() });
+            }
+          }}
+          onRefreshSonos={refreshSonos}
+          onRefreshTapo={refreshTapo}
         />
       )}
 

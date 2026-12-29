@@ -624,9 +624,9 @@ export function RobertsRadioView({
                         className={choice.isPlaying ? 'cd-room-dot is-playing' : 'cd-room-dot'}
                         aria-hidden="true"
                       />
-                      <span className="cd-speaker-pick-text">
-                        <span className="cd-speaker-pick-name">{choice.label}</span>
-                        <span className="cd-speaker-pick-sub">
+                      <span className="cd-speaker-row-meta">
+                        <span className="cd-speaker-row-name truncate">{choice.label}</span>
+                        <span className="cd-speaker-row-sub truncate">
                           {choice.isPlaying && choice.trackTitle
                             ? `Playing · ${choice.trackTitle}`
                             : choice.isPlaying
@@ -634,7 +634,7 @@ export function RobertsRadioView({
                               : 'Idle'}
                         </span>
                       </span>
-                      {isAct && <Check size={15} />}
+                      {isAct && <Check size={16} className="cd-speaker-active-check" />}
                     </button>
                   );
                 })}

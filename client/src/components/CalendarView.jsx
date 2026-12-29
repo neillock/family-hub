@@ -17,8 +17,9 @@ import {
   colorKeyFromHex,
   DAY_NAMES_SHORT,
   formatCountdown,
-  formatEventTime,
+  formatEventTimeForDay,
   formatFullDate,
+  getEventDateKeys,
   getStartOfWeek,
   getWeekDays,
   parseEventDate,
@@ -50,6 +51,91 @@ function addOneHourTime(hhmm) {
   return `${String(nextH).padStart(2, '0')}:${m[2]}`;
 }
 
+const MAX_MONTH_SPAN_LANES = 3;
+
+function layoutWeekSpans(weekDays, multiDayEntries) {
+  if (!weekDays || weekDays.length === 0 || !multiDayEntries || multiDayEntries.length === 0) {
+    return { visibleSpans: [], laneCount: 0, hiddenByCol: [0, 0, 0, 0, 0, 0, 0] };
+  }
+  const weekStartKey = weekDays[0].key;
+  const weekEndKey = weekDays[weekDays.length - 1].key;
+
+  const overlapping = [];
+  for (const entry of multiDayEntries) {
+    if (entry.startKey > weekEndKey || entry.endKey < weekStartKey) continue;
+    let startCol = 0;
+    if (entry.startKey > weekStartKey) {
+      startCol = weekDays.findIndex((d) => d.key === entry.startKey);
+      if (startCol < 0) startCol = 0;
+    }
+    let endCol = weekDays.length - 1;
+    if (entry.endKey < weekEndKey) {
+      endCol = weekDays.findIndex((d) => d.key === entry.endKey);
+      if (endCol < 0) endCol = weekDays.length - 1;
+    }
+    overlapping.push({
+      ev: entry.ev,
+      startKey: entry.startKey,
+      endKey: entry.endKey,
+      totalDays: entry.totalDays,
+      startCol,
+      endCol,
+      colSpan: Math.max(1, endCol - startCol + 1),
+      continuesLeft: entry.startKey < weekStartKey,
+      continuesRight: entry.endKey > weekEndKey,
+    });
+  }
+
+  // Sort earlier start first (keeps multi-week bars in consistent lanes across weeks), then longer span, then id
+  overlapping.sort((a, b) => {
+    if (a.startKey !== b.startKey) return a.startKey < b.startKey ? -1 : 1;
+    if (b.totalDays !== a.totalDays) return b.totalDays - a.totalDays;
+    return Number(a.ev.id || 0) - Number(b.ev.id || 0);
+  });
+
+  const laneOccupied = []; // Array of 7-element boolean arrays
+  const visibleSpans = [];
+  const hiddenByCol = [0, 0, 0, 0, 0, 0, 0];
+
+  for (const seg of overlapping) {
+    let chosenLane = -1;
+    for (let l = 0; l < laneOccupied.length; l += 1) {
+      let free = true;
+      for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+        if (laneOccupied[l][c]) {
+          free = false;
+          break;
+        }
+      }
+      if (free) {
+        chosenLane = l;
+        break;
+      }
+    }
+    if (chosenLane === -1) {
+      chosenLane = laneOccupied.length;
+      laneOccupied.push([false, false, false, false, false, false, false]);
+    }
+    for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+      laneOccupied[chosenLane][c] = true;
+    }
+
+    if (chosenLane < MAX_MONTH_SPAN_LANES) {
+      visibleSpans.push({ ...seg, lane: chosenLane });
+    } else {
+      for (let c = seg.startCol; c <= seg.endCol; c += 1) {
+        hiddenByCol[c] += 1;
+      }
+    }
+  }
+
+  return {
+    visibleSpans,
+    laneCount: Math.min(laneOccupied.length, MAX_MONTH_SPAN_LANES),
+    hiddenByCol,
+  };
+}
+
 function buildMonthGrid(year, month) {
   const firstOfMonth = new Date(year, month, 1);
   const startOffset = (firstOfMonth.getDay() + 6) % 7; // Mon=0..Sun=6
@@ -65,10 +151,15 @@ function buildMonthGrid(year, month) {
       inMonth: d.getMonth() === month,
     });
   }
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) {
+    weeks.push(days.slice(i, i + 7));
+  }
   return {
     id: `${year}-${String(month + 1).padStart(2, '0')}`,
     label: firstOfMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
     days,
+    weeks,
   };
 }
 
@@ -81,6 +172,8 @@ export function CalendarView({
   googleConnected = false,
   isParent = true,
   initialViewMode = 'week',
+  openEventRequest = null,
+  onConsumeOpenEventRequest,
   onRefresh,
   onToast,
   onError,
@@ -177,29 +270,81 @@ export function CalendarView({
     return list.filter((ev) => String(ev.memberId) === String(selectedMemberId));
   }, [events, selectedMemberId]);
 
-  const eventsByDay = useMemo(() => {
+  const { eventsByDay, singleDayEventsByDay, multiDayEntries } = useMemo(() => {
     const map = new Map();
+    const singleMap = new Map();
+    const multiList = [];
     for (const ev of filteredEvents) {
-      const start = parseEventDate(ev.startTime);
-      if (!start) continue;
-      const key = toDateKey(start);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(ev);
+      const keys = getEventDateKeys(ev);
+      const totalDays = keys.length;
+      if (totalDays === 0) continue;
+      if (totalDays > 1) {
+        multiList.push({
+          ev,
+          startKey: keys[0],
+          endKey: keys[totalDays - 1],
+          totalDays,
+        });
+      }
+      for (let i = 0; i < totalDays; i += 1) {
+        const key = keys[i];
+        const entry = {
+          ev,
+          span: {
+            dayIndex: i + 1,
+            totalDays,
+            isStart: i === 0,
+            isEnd: i === totalDays - 1,
+            isMultiDay: totalDays > 1,
+          },
+        };
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(entry);
+        if (totalDays === 1) {
+          if (!singleMap.has(key)) singleMap.set(key, []);
+          singleMap.get(key).push(entry);
+        }
+      }
     }
-    for (const list of map.values()) {
+    const sortEntries = (list) => {
       list.sort((a, b) => {
-        if (a.allDay && !b.allDay) return -1;
-        if (!a.allDay && b.allDay) return 1;
-        const da = parseEventDate(a.startTime)?.getTime() || 0;
-        const db = parseEventDate(b.startTime)?.getTime() || 0;
-        return da - db;
+        if (a.span.isMultiDay && !b.span.isMultiDay) return -1;
+        if (!a.span.isMultiDay && b.span.isMultiDay) return 1;
+        if (a.ev.allDay && !b.ev.allDay) return -1;
+        if (!a.ev.allDay && b.ev.allDay) return 1;
+        const da = parseEventDate(a.ev.startTime)?.getTime() || 0;
+        const db = parseEventDate(b.ev.startTime)?.getTime() || 0;
+        if (da !== db) return da - db;
+        return Number(a.ev.id || 0) - Number(b.ev.id || 0);
       });
-    }
-    return map;
+    };
+    for (const list of map.values()) sortEntries(list);
+    for (const list of singleMap.values()) sortEntries(list);
+    return { eventsByDay: map, singleDayEventsByDay: singleMap, multiDayEntries: multiList };
   }, [filteredEvents]);
 
   const agendaDayKey = toDateKey(anchorDate);
   const agendaEvents = eventsByDay.get(agendaDayKey) || [];
+
+  const lastHandledOpenEventRef = useRef(0);
+  useEffect(() => {
+    if (!openEventRequest?.ts || openEventRequest.ts === lastHandledOpenEventRef.current) return;
+    lastHandledOpenEventRef.current = openEventRequest.ts;
+    const reqEv = openEventRequest.event;
+    if (reqEv) {
+      const matched =
+        (events || []).find((e) => String(e.id) === String(reqEv.id)) || reqEv;
+      const startDt = parseEventDate(matched.startTime);
+      const keys = getEventDateKeys(matched);
+      if (keys.includes(todayKey)) {
+        setAnchorDate(new Date());
+      } else if (startDt) {
+        setAnchorDate(startDt);
+      }
+      openEditEvent(matched);
+    }
+    if (onConsumeOpenEventRequest) onConsumeOpenEventRequest();
+  }, [openEventRequest, events]);
 
   function shiftRange(dir) {
     if (viewMode === 'month') {
@@ -607,79 +752,153 @@ export function CalendarView({
                 ))}
               </div>
 
-              <div className="month-grid">
-                {monthBlock.days.map((cell) => {
-                  const isToday = cell.key === todayKey;
-                  const dayEvents = eventsByDay.get(cell.key) || [];
-                  const visibleEvents = dayEvents.slice(0, 3);
-                  const overflowCount = dayEvents.length - visibleEvents.length;
+              <div className="month-weeks">
+                {monthBlock.weeks.map((week, weekIdx) => {
+                  const weekKey = `${monthBlock.id}-w${weekIdx}-${week[0].key}`;
+                  const { visibleSpans, laneCount, hiddenByCol } = layoutWeekSpans(
+                    week,
+                    multiDayEntries
+                  );
 
                   return (
-                    <div
-                      key={`${monthBlock.id}-${cell.key}`}
-                      className={[
-                        'month-cell',
-                        cell.inMonth ? '' : 'is-outside',
-                        isToday ? 'is-today' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    >
-                      <div className="month-cell-head">
-                        <button
-                          type="button"
-                          className={isToday ? 'month-day-num is-today' : 'month-day-num'}
-                          onClick={() => {
-                            setAnchorDate(cell.date);
-                            setViewMode('agenda');
-                          }}
-                          aria-label={`View agenda for ${formatFullDate(cell.date)}`}
-                        >
-                          {cell.date.getDate()}
-                        </button>
-                        <button
-                          type="button"
-                          className="month-add-btn"
-                          onClick={() => openNewEvent(cell.key)}
-                          aria-label={`Add event on ${formatFullDate(cell.date)}`}
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
+                    <div key={weekKey} className="month-week-row">
+                      <div className="month-week-cells">
+                        {week.map((cell, colIdx) => {
+                          const isToday = cell.key === todayKey;
+                          const daySingles = singleDayEventsByDay.get(cell.key) || [];
+                          const visibleEvents = daySingles.slice(0, 3);
+                          const overflowCount =
+                            daySingles.length - visibleEvents.length + (hiddenByCol[colIdx] || 0);
 
-                      <div className="month-cell-events">
-                        {visibleEvents.map((ev) => {
-                          const member = memberMap.get(ev.memberId);
-                          const cKey = colorKeyFromHex(member?.color);
                           return (
-                            <button
-                              key={ev.id}
-                              type="button"
-                              className={`month-event-pill tint-${cKey} bar-${cKey}`}
-                              onClick={() => openEditEvent(ev)}
-                              title={ev.title}
+                            <div
+                              key={`${monthBlock.id}-${cell.key}`}
+                              className={[
+                                'month-cell',
+                                cell.inMonth ? '' : 'is-outside',
+                                isToday ? 'is-today' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
                             >
-                              {ev.visibility === 'private' && (
-                                <Lock size={10} className="private-lock-icon" aria-label="Private" />
+                              <div className="month-cell-head">
+                                <button
+                                  type="button"
+                                  className={isToday ? 'month-day-num is-today' : 'month-day-num'}
+                                  onClick={() => {
+                                    setAnchorDate(cell.date);
+                                    setViewMode('agenda');
+                                  }}
+                                  aria-label={`View agenda for ${formatFullDate(cell.date)}`}
+                                >
+                                  {cell.date.getDate()}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="month-add-btn"
+                                  onClick={() => openNewEvent(cell.key)}
+                                  aria-label={`Add event on ${formatFullDate(cell.date)}`}
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+
+                              {laneCount > 0 && (
+                                <div
+                                  className={`month-span-spacer lanes-${laneCount}`}
+                                  aria-hidden="true"
+                                />
                               )}
-                              <span className="truncate">{ev.title}</span>
-                            </button>
+
+                              <div className="month-cell-events">
+                                {visibleEvents.map(({ ev }) => {
+                                  const member = memberMap.get(ev.memberId);
+                                  const cKey = colorKeyFromHex(member?.color);
+                                  return (
+                                    <button
+                                      key={`${ev.id}-${cell.key}`}
+                                      type="button"
+                                      className={`month-event-pill tint-${cKey} bar-${cKey}`}
+                                      onClick={() => openEditEvent(ev)}
+                                      title={ev.title}
+                                    >
+                                      {ev.visibility === 'private' && (
+                                        <Lock
+                                          size={10}
+                                          className="private-lock-icon"
+                                          aria-label="Private"
+                                        />
+                                      )}
+                                      <span className="truncate">{ev.title}</span>
+                                    </button>
+                                  );
+                                })}
+
+                                {overflowCount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="month-more-btn"
+                                    onClick={() => {
+                                      setAnchorDate(cell.date);
+                                      setViewMode('agenda');
+                                    }}
+                                  >
+                                    +{overflowCount} more
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           );
                         })}
-
-                        {overflowCount > 0 && (
-                          <button
-                            type="button"
-                            className="month-more-btn"
-                            onClick={() => {
-                              setAnchorDate(cell.date);
-                              setViewMode('agenda');
-                            }}
-                          >
-                            +{overflowCount} more
-                          </button>
-                        )}
                       </div>
+
+                      {visibleSpans.length > 0 && (
+                        <div className="month-week-spans">
+                          {visibleSpans.map((seg) => {
+                            const member = memberMap.get(seg.ev.memberId);
+                            const cKey = colorKeyFromHex(member?.color);
+                            return (
+                              <button
+                                key={`${seg.ev.id}-${weekKey}`}
+                                type="button"
+                                className={[
+                                  'month-span-bar',
+                                  `tint-${cKey}`,
+                                  `bar-${cKey}`,
+                                  `col-start-${seg.startCol + 1}`,
+                                  `col-span-${seg.colSpan}`,
+                                  `span-lane-${seg.lane + 1}`,
+                                  seg.continuesLeft ? 'continues-left' : '',
+                                  seg.continuesRight ? 'continues-right' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                onClick={() => openEditEvent(seg.ev)}
+                                title={`${seg.ev.title} (${seg.totalDays} days)`}
+                              >
+                                {seg.continuesLeft && (
+                                  <span className="month-span-arrow" aria-hidden="true">
+                                    ‹
+                                  </span>
+                                )}
+                                {seg.ev.visibility === 'private' && (
+                                  <Lock
+                                    size={10}
+                                    className="private-lock-icon"
+                                    aria-label="Private"
+                                  />
+                                )}
+                                <span className="truncate">{seg.ev.title}</span>
+                                {seg.continuesRight && (
+                                  <span className="month-span-arrow is-right" aria-hidden="true">
+                                    ›
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -734,17 +953,19 @@ export function CalendarView({
                   {dayEvents.length === 0 ? (
                     <div className="empty-state">—</div>
                   ) : (
-                    dayEvents.map((ev) => {
+                    dayEvents.map(({ ev, span }) => {
                       const member = memberMap.get(ev.memberId);
                       const cKey = colorKeyFromHex(member?.color);
                       return (
                         <button
-                          key={ev.id}
+                          key={`${ev.id}-${key}`}
                           type="button"
                           className={`event-card tint-${cKey} bar-${cKey}`}
                           onClick={() => openEditEvent(ev)}
                         >
-                          <div className="event-time">{formatEventTime(ev, timeFormat)}</div>
+                          <div className="event-time">
+                            {formatEventTimeForDay(ev, timeFormat, span)}
+                          </div>
                           <div className="event-title">
                             {ev.visibility === 'private' && (
                               <Lock size={12} className="private-lock-icon" aria-label="Private event" />
@@ -778,18 +999,18 @@ export function CalendarView({
               </button>
             </div>
           ) : (
-            agendaEvents.map((ev) => {
+            agendaEvents.map(({ ev, span }) => {
               const member = memberMap.get(ev.memberId);
               const cKey = colorKeyFromHex(member?.color);
               return (
                 <button
-                  key={ev.id}
+                  key={`${ev.id}-${agendaDayKey}`}
                   type="button"
                   className={`agenda-card bar-${cKey}`}
                   onClick={() => openEditEvent(ev)}
                 >
                   <div className="agenda-time">
-                    <Clock size={14} /> {formatEventTime(ev, timeFormat)}
+                    <Clock size={14} /> {formatEventTimeForDay(ev, timeFormat, span)}
                   </div>
                   <div className="agenda-body">
                     <div className="agenda-title">
