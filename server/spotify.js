@@ -342,6 +342,8 @@ export class SpotifyService {
     this._cachedTokens = null;
     this._cachedTokenMtimeMs = -1;
     this._refreshPromise = null;
+    this._clientCredToken = null;
+    this._clientCredPromise = null;
 
     this.allowedArtUrls = new Set();
     this.pinnedArtUrls = new Set();
@@ -590,6 +592,67 @@ export class SpotifyService {
     return this._refreshAccessToken(tokens.refresh_token);
   }
 
+  async _getClientCredentialsToken(forceRefresh = false) {
+    const clientId = this.getClientId();
+    const clientSecret = this.getClientSecret();
+    if (!clientId || !clientSecret) return null;
+
+    const now = Date.now();
+    if (
+      !forceRefresh &&
+      this._clientCredToken &&
+      this._clientCredToken.accessToken &&
+      now < this._clientCredToken.expiresAt - TOKEN_EXPIRY_SKEW_MS
+    ) {
+      return this._clientCredToken.accessToken;
+    }
+
+    if (this._clientCredPromise) {
+      return this._clientCredPromise;
+    }
+
+    this._clientCredPromise = (async () => {
+      const basic = Buffer.from(`${clientId}:${clientSecret}`, 'utf8').toString('base64');
+      let response;
+      try {
+        response = await this._fetch(`${SPOTIFY_ACCOUNTS_BASE}/api/token`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basic}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/json',
+          },
+          body: 'grant_type=client_credentials',
+          signal: AbortSignal.timeout(API_TIMEOUT_MS),
+        });
+      } catch {
+        return null;
+      }
+
+      if (!response.ok) return null;
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        return null;
+      }
+      if (!data?.access_token) return null;
+
+      const expiresInSec = Number(data.expires_in) || 3600;
+      this._clientCredToken = {
+        accessToken: data.access_token,
+        expiresAt: Date.now() + expiresInSec * 1000,
+      };
+      return data.access_token;
+    })();
+
+    try {
+      return await this._clientCredPromise;
+    } finally {
+      this._clientCredPromise = null;
+    }
+  }
+
   async _fetchPreviewTracks(kind, id, token) {
     const cacheKey = `${kind}:${id}`;
     const now = Date.now();
@@ -689,8 +752,13 @@ export class SpotifyService {
       );
       let previewTracks = [];
       try {
-        const tok = await this._getValidAccessToken(false);
-        if (directLink.type === 'playlist' || directLink.type === 'album') {
+        let tok = null;
+        try {
+          tok = await this._getValidAccessToken(false);
+        } catch {
+          tok = await this._getClientCredentialsToken(false);
+        }
+        if (tok && (directLink.type === 'playlist' || directLink.type === 'album')) {
           previewTracks = await this._fetchPreviewTracks(directLink.type, directLink.id, tok);
         }
       } catch {
@@ -762,7 +830,20 @@ export class SpotifyService {
       return res;
     };
 
-    let token = await this._getValidAccessToken(false);
+    let token = null;
+    let usingClientCredentials = false;
+    try {
+      token = await this._getValidAccessToken(false);
+    } catch (authErr) {
+      const ccToken = await this._getClientCredentialsToken(false);
+      if (ccToken) {
+        token = ccToken;
+        usingClientCredentials = true;
+      } else {
+        throw authErr;
+      }
+    }
+
     // Fetch tracks, albums & page 1 of playlists + page 2 of playlists (offset=10, limit=10) in parallel
     // so Spotify nulling editorial playlists still leaves plenty of real playlists
     let [response, playlistPage2Res] = await Promise.all([
@@ -770,10 +851,37 @@ export class SpotifyService {
       executeSearch(token, 'playlist', 10, 10).catch(() => null),
     ]);
 
-    if (response.status === 401) {
+    if (response.status === 401 && !usingClientCredentials) {
       const tokens = this._loadTokens();
       if (tokens?.refresh_token) {
-        token = await this._getValidAccessToken(true);
+        try {
+          token = await this._getValidAccessToken(true);
+          [response, playlistPage2Res] = await Promise.all([
+            executeSearch(token, 'track,album,playlist', limit, 0),
+            executeSearch(token, 'playlist', 10, 10).catch(() => null),
+          ]);
+        } catch {
+          // Fall through to client credentials fallback below
+        }
+      }
+    }
+
+    // If user OAuth token is rejected with 403 (e.g. Spotify Developer Dashboard user allowlist)
+    // or 401, fall back to Client Credentials for public catalogue search
+    if (!usingClientCredentials && (response.status === 403 || response.status === 401)) {
+      const ccToken = await this._getClientCredentialsToken(false);
+      if (ccToken) {
+        token = ccToken;
+        usingClientCredentials = true;
+        [response, playlistPage2Res] = await Promise.all([
+          executeSearch(token, 'track,album,playlist', limit, 0),
+          executeSearch(token, 'playlist', 10, 10).catch(() => null),
+        ]);
+      }
+    } else if (usingClientCredentials && response.status === 401) {
+      const ccToken = await this._getClientCredentialsToken(true);
+      if (ccToken) {
+        token = ccToken;
         [response, playlistPage2Res] = await Promise.all([
           executeSearch(token, 'track,album,playlist', limit, 0),
           executeSearch(token, 'playlist', 10, 10).catch(() => null),
@@ -784,11 +892,18 @@ export class SpotifyService {
     if (response.status === 401) {
       throw new SpotifyError('Spotify authentication expired', 401, 'SPOTIFY_UNAUTHORIZED');
     }
+    if (response.status === 403) {
+      throw new SpotifyError(
+        'Spotify denied search access (403): check your Spotify Developer Dashboard User Management',
+        403,
+        'SPOTIFY_FORBIDDEN',
+      );
+    }
     if (response.status === 429) {
       throw new SpotifyError('Spotify rate limit reached, please wait a moment', 429, 'SPOTIFY_RATE_LIMIT');
     }
     if (!response.ok) {
-      throw new SpotifyError('Spotify search failed', 502, 'SPOTIFY_SEARCH_FAILED');
+      throw new SpotifyError(`Spotify search failed (HTTP ${response.status})`, 502, 'SPOTIFY_SEARCH_FAILED');
     }
 
     let data;
